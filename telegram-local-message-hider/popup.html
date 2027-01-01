@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telegram Local Message Hider</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <div class="brand">
+          <img src="icons/icon32.png" alt="" class="brand-icon" width="22" height="22" />
+          <span class="brand-title">Local Message Hider</span>
+        </div>
+        <label class="switch" title="Enable or disable automatic hiding">
+          <input id="master-toggle" type="checkbox" aria-label="Enable automatic message hiding" />
+          <span class="slider"></span>
+        </label>
+      </header>
+
+      <section id="status-banner" class="banner hidden" role="status"></section>
+
+      <section class="section">
+        <div class="section-row">
+          <span class="label">Active chat</span>
+          <span id="client-label" class="meta-text">Detecting</span>
+        </div>
+        <div id="chat-card" class="chat-box">
+          <div class="chat-info">
+            <div id="chat-title" class="chat-title">No Telegram tab active</div>
+            <div id="chat-id" class="chat-id">Open web.telegram.org/a/ or /k/</div>
+          </div>
+          <button id="quick-add-btn" class="btn btn-secondary btn-sm" type="button" disabled>
+            Quick add
+          </button>
+        </div>
+        <p id="quick-add-reason" class="hint"></p>
+      </section>
+
+      <section class="section">
+        <div class="section-row">
+          <label class="label" for="delay-value">Countdown timer</label>
+          <span id="delay-current" class="meta-text tabular">1m</span>
+        </div>
+        <div class="delay-row">
+          <input id="delay-value" class="input tabular" type="number" min="0" step="any" aria-label="Countdown duration value" />
+          <select id="delay-unit" class="select" aria-label="Countdown duration unit">
+            <option value="ms">ms</option>
+            <option value="s">s</option>
+            <option value="m">m</option>
+            <option value="h">h</option>
+          </select>
+          <button id="delay-apply" class="btn btn-primary btn-sm" type="button">Apply</button>
+        </div>
+        <div class="preset-row" id="delay-presets">
+          <button type="button" class="preset-btn" data-ms="60000">1m</button>
+          <button type="button" class="preset-btn" data-ms="300000">5m</button>
+          <button type="button" class="preset-btn" data-ms="900000">15m</button>
+          <button type="button" class="preset-btn" data-ms="1800000">30m</button>
+          <button type="button" class="preset-btn" data-ms="3600000">1h</button>
+        </div>
+        <p id="delay-error" class="error-text hidden" role="alert"></p>
+      </section>
+
+      <section class="section grid-two">
+        <div>
+          <label class="label" for="hiding-scope">Who to hide</label>
+          <select id="hiding-scope" class="select full">
+            <option value="all_messages">All Messages</option>
+            <option value="incoming_only">Partner's Only</option>
+            <option value="outgoing_only">My Messages Only</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="message-mode">Apply timer to</label>
+          <select id="message-mode" class="select full">
+            <option value="new_only">New only</option>
+            <option value="existing_and_new">All old &amp; new</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="section">
+        <label class="label" for="filter-mode">Filtering mode</label>
+        <select id="filter-mode" class="select full">
+          <option value="include_all">Include Everything</option>
+          <option value="exclude_list">All Except Excluded</option>
+          <option value="include_list">Only Included Chats</option>
+        </select>
+      </section>
+
+      <section class="section">
+        <div class="section-row">
+          <span class="label">Pause automation</span>
+          <span id="pause-status" class="meta-text tabular">Active</span>
+        </div>
+        <div class="pause-row">
+          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="1">1m</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="5">5m</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="15">15m</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="60">60m</button>
+          <button id="resume-btn" type="button" class="btn btn-secondary btn-xs hidden">Resume</button>
+        </div>
+        <p class="hint">Temporarily stops auto-hiding; new messages stay visible.</p>
+      </section>
+
+      <section class="section actions-grid">
+        <button id="peek-btn" type="button" class="btn btn-secondary btn-sm">
+          Peek Mode
+        </button>
+        <button id="manual-hide-btn" type="button" class="btn btn-secondary btn-sm">
+          Hide Matching
+        </button>
+      </section>
+
+      <section class="section toggles-list">
+        <label class="toggle-row">
+          <span>Count down only while viewing chat</span>
+          <input id="viewing-only-toggle" type="checkbox" />
+        </label>
+        <label class="toggle-row">
+          <span>Show countdown badge</span>
+          <input id="countdown-toggle" type="checkbox" />
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-text">
+            <span>Hide chat list previews</span>
+            <small class="toggle-hint">Blanks last-message text under chat names in the left sidebar.</small>
+          </span>
+          <input id="preview-toggle" type="checkbox" />
+        </label>
+      </section>
+
+      <footer class="popup-footer">
+        <span id="storage-count" class="meta-text tabular">0 / 10,000 stored</span>
+        <button id="open-options-btn" type="button" class="link-btn">Open settings</button>
+      </footer>
+    </main>
+
+    <script src="lib/constants.js"></script>
+    <script src="lib/timer.js"></script>
+    <script src="lib/filtering.js"></script>
+    <script src="lib/storage.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

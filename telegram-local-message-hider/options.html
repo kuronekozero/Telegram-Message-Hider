@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telegram Local Message Hider — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="" width="28" height="28" class="brand-icon" />
+          <div>
+            <h1>Telegram Local Message Hider</h1>
+            <p class="subtitle">Local-only settings. No data ever leaves your browser.</p>
+          </div>
+        </div>
+        <div id="global-toast" class="status-note hidden" role="status"></div>
+      </header>
+
+      <section class="panel">
+        <h2>Core Behavior</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label class="toggle-inline">
+              <input id="opt-enabled" type="checkbox" />
+              <span>Enable automatic message hiding</span>
+            </label>
+            <p class="hint">Disabling stops new timers while keeping already hidden messages concealed.</p>
+          </div>
+
+          <div class="field">
+            <label for="opt-delay-value">Countdown duration</label>
+            <div class="delay-inline">
+              <input id="opt-delay-value" class="input tabular" type="number" min="0" step="any" />
+              <select id="opt-delay-unit" class="select">
+                <option value="ms">ms</option>
+                <option value="s">seconds</option>
+                <option value="m">minutes</option>
+                <option value="h">hours</option>
+              </select>
+              <button id="opt-delay-save" class="btn btn-primary" type="button">Save timer</button>
+            </div>
+            <p id="opt-delay-error" class="error hidden" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="opt-filter-mode">Filtering mode</label>
+            <select id="opt-filter-mode" class="select">
+              <option value="include_all">Include Everything</option>
+              <option value="exclude_list">All Chats Except Excluded</option>
+              <option value="include_list">Only Included Chats</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="opt-scope">Who to hide</label>
+            <select id="opt-scope" class="select">
+              <option value="all_messages">All Messages</option>
+              <option value="incoming_only">Partner's Messages Only</option>
+              <option value="outgoing_only">My Messages Only</option>
+            </select>
+            <p class="hint">All three options hide locally using your configured countdown timer.</p>
+          </div>
+
+          <div class="field">
+            <label for="opt-message-mode">Apply timer to</label>
+            <select id="opt-message-mode" class="select">
+              <option value="new_only">New messages only</option>
+              <option value="existing_and_new">Old &amp; new messages</option>
+            </select>
+            <p class="hint">Choose "Old &amp; new messages" to start your countdown timer on already-visible old messages too.</p>
+          </div>
+
+          <div class="field">
+            <label class="toggle-inline">
+              <input id="opt-viewing-only" type="checkbox" />
+              <span>Count down only while actively viewing the chat</span>
+            </label>
+            <p class="hint">Pauses timers when you switch chats, switch browser tabs, or minimize Telegram Web.</p>
+          </div>
+
+          <div class="field">
+            <label class="toggle-inline">
+              <input id="opt-countdown" type="checkbox" />
+              <span>Show countdown badge on pending messages</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label class="toggle-inline">
+              <input id="opt-preview" type="checkbox" />
+              <span>Hide chat list message previews</span>
+            </label>
+            <p class="hint">Blanks the last-message text snippet shown under each eligible chat's name in the left sidebar.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Excluded Chats</h2>
+          <span id="exclude-count" class="meta tabular">0 chats</span>
+        </div>
+        <div class="add-row">
+          <input id="exclude-peer-input" class="input mono" type="text" placeholder="Peer ID, e.g. 6224791085" />
+          <input id="exclude-label-input" class="input" type="text" placeholder="Display label" />
+          <button id="exclude-add-btn" class="btn btn-secondary" type="button">Add to Exclude</button>
+        </div>
+        <p id="exclude-error" class="error hidden" role="alert"></p>
+        <div id="exclude-list" class="chat-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Included Chats</h2>
+          <span id="include-count" class="meta tabular">0 chats</span>
+        </div>
+        <div class="add-row">
+          <input id="include-peer-input" class="input mono" type="text" placeholder="Peer ID, e.g. 6224791085" />
+          <input id="include-label-input" class="input" type="text" placeholder="Display label" />
+          <button id="include-add-btn" class="btn btn-secondary" type="button">Add to Include</button>
+        </div>
+        <p id="include-error" class="error hidden" role="alert"></p>
+        <div id="include-list" class="chat-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Hidden History &amp; Storage</h2>
+          <span id="history-summary" class="meta tabular">0 / 10,000 records</span>
+        </div>
+        <div class="progress-track">
+          <div id="history-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <div id="history-by-chat" class="chat-list"></div>
+        <div class="danger-zone">
+          <div>
+            <strong>Clear Hidden History</strong>
+            <p class="hint">Deletes every hidden and pending metadata record and restores messages across open Telegram tabs.</p>
+          </div>
+          <button id="clear-history-btn" class="btn btn-danger" type="button">
+            Clear Hidden History
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Export &amp; Import Settings</h2>
+        <p class="hint">Exports settings, countdown, filter mode, include/exclude lists, and display preferences only. Hidden message history is excluded by default.</p>
+        <div class="io-row">
+          <button id="export-btn" class="btn btn-primary" type="button">Export settings JSON</button>
+          <select id="import-mode" class="select" aria-label="Import merge mode">
+            <option value="merge">Merge lists with existing</option>
+            <option value="replace">Replace existing settings</option>
+          </select>
+          <label class="btn btn-secondary file-label">
+            Import settings JSON
+            <input id="import-file" type="file" accept=".json,application/json" hidden />
+          </label>
+        </div>
+        <p id="io-feedback" class="hint hidden" role="status"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Keyboard Shortcuts</h2>
+        <p class="hint">
+          Default shortcuts: <code class="mono">Alt+Shift+H</code> for Peek Mode and <code class="mono">Alt+Shift+X</code> to hide matching messages.
+          Remap anytime at <code class="mono">chrome://extensions/shortcuts</code>.
+        </p>
+      </section>
+    </div>
+
+    <script src="lib/constants.js"></script>
+    <script src="lib/timer.js"></script>
+    <script src="lib/filtering.js"></script>
+    <script src="lib/storage.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

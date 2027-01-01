@@ -1,0 +1,6 @@
+{
+  "name": "Telegram Local Message Hider",
+  "description": "Production-ready Manifest V3 Chromium extension that locally conceals your own outgoing Telegram Web messages after a configurable countdown, with an interactive Web A/K DOM workbench and ready-to-load ZIP download.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

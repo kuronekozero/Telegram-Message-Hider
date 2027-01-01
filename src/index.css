@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-tg-canvas: #0f0f11;
+  --color-tg-surface: #1b1b1e;
+  --color-tg-panel: #212124;
+  --color-tg-elevated: #29292e;
+  --color-tg-accent: #8774e1;
+  --color-tg-accent-hover: #766ac8;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0f0f11;
+    color: #f4f4f6;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tg-wallpaper {
+  background-color: #0e0e10;
+  background-image:
+    radial-gradient(rgba(135, 116, 225, 0.14) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.tg-bubble-hidden {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tg-bubble-peek {
+  visibility: visible;
+  pointer-events: auto;
+  user-select: auto;
+  outline: 1.5px dashed rgba(135, 116, 225, 0.88);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.tg-preview-hidden {
+  visibility: hidden;
+  user-select: none;
+}
+
+.tg-preview-peek {
+  visibility: visible;
+  outline: 1px dashed rgba(135, 116, 225, 0.72);
+  outline-offset: 1px;
+  border-radius: 4px;
+}

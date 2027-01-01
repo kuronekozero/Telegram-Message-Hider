@@ -1,0 +1,925 @@
+# Project Specification: Telegram Web Local Message Auto-Hider — Production-Ready Chromium Extension
+
+## 1. Your Role and Objective
+
+Act as a senior browser-extension engineer specializing in Chromium Manifest V3, JavaScript, DOM manipulation, MutationObserver, React-like SPA architectures, and browser storage.
+
+Build a complete, production-ready Chromium extension called **Telegram Local Message Hider**.
+
+The extension must automatically conceal the user's own outgoing messages in Telegram Web after a configurable countdown.
+
+This is strictly a client-side visual modification. The extension must never delete messages from Telegram's servers, modify Telegram account data, call Telegram's MTProto API, simulate deletion actions, or interact with Telegram's backend.
+
+The recipient must continue seeing every message normally. All modifications must be local to the browser in which the extension is installed.
+
+Target browsers:
+- Google Chrome
+- Microsoft Edge
+- Brave
+
+Use Manifest V3 and vanilla JavaScript, HTML, and CSS. Avoid unnecessary dependencies and external libraries.
+
+**Important:** Do not merely provide an architectural explanation or incomplete code examples. Actually implement the entire extension, including every required file, all functionality, error handling, and tests.
+
+Do not ask me clarification questions. Resolve implementation details using sensible defaults and the requirements below.
+
+---
+
+## 2. Telegram Web Compatibility
+
+Telegram has multiple web clients. The implementation must distinguish between them rather than assuming that they all use identical DOM structures.
+
+### Required clients
+
+**Telegram Web A**
+- URL: `https://web.telegram.org/a/`
+- Implement a dedicated DOM adapter.
+
+**Telegram Web K**
+- URL: `https://web.telegram.org/k/`
+- Implement a separate DOM adapter.
+
+### Additional client
+
+Investigate Telegram Web Z:
+- Canonical host: `https://webz.telegram.org/`
+- Implement support if its current DOM can be reliably identified and tested.
+- If it cannot be reliably supported, explicitly report that limitation instead of claiming compatibility.
+
+The extension must recognize the correct Telegram Web origins:
+
+- `https://web.telegram.org/*`
+- `https://webz.telegram.org/*` when Web Z support is implemented.
+
+Do not use `https://telegram.org*`. That is not the correct match pattern for Telegram Web.
+
+### DOM detection
+
+Do not blindly assume that selectors mentioned in this specification are guaranteed to work.
+
+Some useful candidate selectors are:
+
+Web A:
+- `.MessageList .Message[data-message-id]`
+- `.Message[id^="message-"]`
+
+Web K:
+- `.bubble[data-mid]`
+
+Potential direction indicators include:
+- `.own`
+- `.is-out`
+
+These are starting points, not contractual APIs.
+
+Inspect the actual client DOM and, where possible, the official client source code. Implement and document version-specific selectors.
+
+Each adapter must be responsible for:
+
+1. Identifying message containers.
+2. Extracting stable message identifiers.
+3. Determining whether a message is outgoing or incoming.
+4. Identifying the currently open chat.
+5. Extracting the chat's unique peer ID.
+6. Extracting the visible chat title.
+7. Recognizing grouped media albums.
+8. Detecting message sending and delivery states where possible.
+9. Identifying the sidebar preview associated with a chat.
+
+Do not rely on internal React/Solid/Vue application objects, private application stores, undocumented API calls, or direct manipulation of framework-managed state.
+
+If a selector or identifier cannot be verified, handle it conservatively.
+
+---
+
+## 3. Core Message-Hiding Engine
+
+### 3.1 Configurable countdown timer
+
+Allow the user to configure exactly how long an outgoing message remains visible before being concealed.
+
+Supported formats must include:
+
+- `0ms`
+- `0s`
+- `500ms`
+- `3s`
+- `15s`
+- `30s`
+- `1m`
+- `5m`
+
+Use a clear input interface with a numeric value and selectable unit, or a validated duration parser.
+
+Requirements:
+
+- `0ms` and `0s` mean immediate concealment.
+- The countdown begins only after a newly sent outgoing message has been reliably identified.
+- The default countdown should be 3 seconds.
+- Set a sensible maximum duration, such as 24 hours.
+- Invalid input must produce a visible validation error.
+- Store the duration in milliseconds internally.
+- Changing the duration must affect future messages without requiring a Telegram refresh.
+
+Calculate deadlines using timestamps (`Date.now()`), not solely JavaScript `setTimeout()` calls.
+
+This is important because background tabs can have their timers throttled or suspended. When execution resumes, the extension must compare the current time against the saved deadline and immediately process overdue messages.
+
+Do not promise perfectly accurate millisecond execution in suspended browser tabs.
+
+### 3.2 Reliable fresh-message detection
+
+This is one of the most important parts of the entire extension.
+
+**Never assume that a newly inserted outgoing DOM element represents a message the user just sent.**
+
+Telegram virtualizes message history. Old messages can be inserted into the DOM when scrolling, switching chats, restoring a conversation, or loading more history.
+
+The extension must therefore distinguish actual user sends from historical messages.
+
+Implement the following logic:
+
+1. When a chat initially loads, establish a baseline of the messages already present.
+2. Existing outgoing messages must not receive new countdown timers.
+3. Listen for user-initiated send actions using non-invasive event listeners on the actual message composer and send controls.
+4. Detect keyboard-based sending as well as clicking the send button.
+5. Use verified Telegram sending-state indicators as additional evidence where available.
+6. Correlate a newly created outgoing message with the corresponding send action, chat ID, and sending state.
+7. Wait for a stable message identifier and confirmation that the message was successfully sent.
+8. Start the countdown when the message is reliably identified as sent.
+9. If the message fails to send, cancel its pending hide operation.
+10. Support multiple messages sent in quick succession without accidentally associating one timer with another message.
+
+Messages sent through attachments or media upload flows must not be hidden prematurely while their upload is still pending.
+
+Handle temporary local message IDs carefully. Do not persist temporary identifiers as permanent message IDs. Wait until a reliable server-assigned identifier is available, while retaining the associated deadline in memory.
+
+**Fail-safe rule:** If the extension cannot confidently establish that a message represents a new successful user send, leave it visible. Never hide historical messages merely because they appeared in a MutationObserver callback.
+
+This rule must take priority over aggressive message detection.
+
+### 3.3 Safe concealment
+
+Never call `element.remove()` on Telegram message elements.
+
+Never replace Telegram's message-list contents.
+
+Use extension-owned CSS classes and a dedicated injected stylesheet.
+
+The default concealment method should preserve the message element's layout geometry, preferably using:
+
+- `visibility: hidden !important`
+- `pointer-events: none !important`
+- `user-select: none !important`
+
+This avoids unnecessarily changing the measurements of Telegram's virtualized message list.
+
+You may use `display: none` only if you can demonstrate through testing that it does not cause scrolling, virtualization, or layout problems in the supported clients.
+
+Requirements:
+
+- Preserve the original DOM elements.
+- Do not interfere with Telegram's reconciliation process.
+- Do not cause scroll jumps.
+- Do not interfere with loading older messages.
+- Do not break chat switching.
+- Do not hide date separators, chat headers, or unrelated interface elements.
+- Clean up extension-owned attributes and classes when restoring messages.
+
+The extension must recognize when Telegram recycles an existing DOM element for a different message. If its message ID or chat identity changes, remove the old concealment state and process the new identity correctly.
+
+### 3.4 Grouped media and message structures
+
+Support:
+
+- Consecutive outgoing messages.
+- Multiple messages sent quickly.
+- Photo albums.
+- Video albums.
+- Documents.
+- Messages containing captions.
+- Messages with embedded reply previews.
+- Forwarded messages.
+- Link previews.
+- Messages containing formatting and other Telegram entities.
+
+When several messages belong to one album, conceal the entire album visually rather than leaving isolated visible fragments.
+
+Persist the identifiers of the album's individual messages where necessary so that the entire album remains concealed after reload.
+
+Do not accidentally hide neighboring messages merely because Telegram groups consecutive messages into a common visual container.
+
+Embedded reply previews must disappear together with their parent message. Do not hide unrelated messages that merely reference a concealed message.
+
+---
+
+## 4. Persistent Message Concealment
+
+Use `chrome.storage.local`.
+
+Do not use `chrome.storage.sync`.
+
+### 4.1 Stable identifiers
+
+Identify messages using a composite key:
+
+`chatPeerId + messageId`
+
+Both identifiers must be stored as strings.
+
+Do not convert potentially large Telegram IDs into JavaScript numbers.
+
+The chat ID must be extracted from a verified URL route or reliable DOM metadata.
+
+Do not use the visible chat title as the unique identifier. Titles can change and different chats can have identical names.
+
+If Telegram Web K uses a different internal message identifier representation from Web A, implement a verified normalization function where possible.
+
+In particular, investigate channel message ID offsets. Never guess an ID conversion algorithm.
+
+If cross-client normalization cannot be verified, namespace identifiers by client version rather than risking incorrect message matches.
+
+If a stable chat ID or message ID cannot be extracted, persistence and automatic concealment must fail safely.
+
+### 4.2 Persistent states
+
+Store both pending and hidden messages.
+
+A record should contain only the metadata necessary for operation, such as:
+
+- Chat peer ID.
+- Message ID.
+- Chat display name.
+- Client version.
+- Message direction.
+- State (`pending` or `hidden`).
+- Creation timestamp.
+- Hide deadline.
+- Concealment timestamp.
+
+Do not store message text, attachments, media URLs, or conversation contents.
+
+### 4.3 Reload and chat-switch behavior
+
+Previously concealed messages must be concealed again when:
+
+- Switching away from a chat and returning.
+- Refreshing the Telegram tab.
+- Closing and reopening the browser.
+- Reopening the same chat later.
+- Telegram recreates message elements through virtualization.
+
+Previously pending countdowns must also survive reloads.
+
+When a stored message is encountered, apply its stored state immediately without starting a new countdown.
+
+Run the content script as early as reasonably possible (`document_start`) and initialize stored state before processing the Telegram DOM.
+
+Minimize visible flashing of messages during initialization. Do not claim that an absolutely zero-flash guarantee is possible if browser storage initialization or Telegram rendering makes it impossible.
+
+### 4.4 Storage limits
+
+Implement a persistent history cap of 10,000 message records.
+
+Use a FIFO/ring-buffer strategy based on concealment or scheduling time.
+
+When the limit is exceeded, evict the oldest records.
+
+Ensure that pending and hidden records are handled consistently and that storage cannot grow indefinitely.
+
+The interface must display the current number of stored message records and make the limit clear to the user.
+
+---
+
+## 5. Chat Filtering System
+
+Implement three mutually exclusive filtering modes.
+
+### Mode 1: Include Everything
+
+Automatically conceal eligible outgoing messages in all identifiable:
+
+- Private chats.
+- Groups.
+- Supergroups.
+- Channels.
+- Bots.
+- Saved Messages.
+
+There must be no manually configured include/exclude restrictions in this mode.
+
+### Mode 2: All Chats Except Excluded
+
+Automatically conceal eligible outgoing messages everywhere except chats contained in the exclusion list.
+
+### Mode 3: Only Included Chats
+
+Automatically conceal eligible outgoing messages only in chats contained in the inclusion list.
+
+The matching logic must use stable peer IDs, never chat titles.
+
+### 5.1 Chat identification
+
+When a Telegram chat is open, extract:
+
+- Unique peer ID.
+- Display name.
+- Chat type, if available.
+- Active client version.
+
+Support URL route parsing as well as verified DOM metadata fallbacks.
+
+Do not assume all Telegram clients use the same URL hash or route format.
+
+When an ID cannot be determined, clearly indicate that the chat cannot currently be identified. Do not silently use the chat title as a substitute.
+
+### 5.2 Quick-add interface
+
+The extension popup must show the currently open Telegram chat.
+
+Provide one-click actions depending on the selected filter mode:
+
+Blacklist Mode:
+- `Exclude This Chat`
+
+Whitelist Mode:
+- `Include This Chat`
+
+Include Everything:
+- Explain that adding individual chats requires switching to a list-based mode.
+
+When adding a chat, store both its stable peer ID and its current display name.
+
+Prevent duplicates based on peer ID.
+
+Allow users to rename local labels without changing the underlying peer ID.
+
+If the active chat cannot be reliably identified, disable the quick-add action and explain why.
+
+Changing filter rules must not silently delete existing concealment records. Previously hidden messages stay hidden until explicitly restored.
+
+Provide an option to restore the locally hidden messages belonging to an individual chat.
+
+---
+
+## 6. Additional Functional Features
+
+### 6.1 Master switch
+
+Provide a global enable/disable switch.
+
+When disabled:
+
+- Do not schedule new automatic concealment operations.
+- Cancel outstanding automatic countdowns and leave their messages visible.
+- Keep previously concealed messages concealed.
+- Do not delete the existing concealment history.
+
+Re-enabling must not accidentally schedule countdowns for historical messages.
+
+### 6.2 Pause automation
+
+Provide a quick action to pause automatic hiding for a configurable period.
+
+Suggested durations:
+
+- 1 minute.
+- 5 minutes.
+- 15 minutes.
+- 60 minutes.
+- Custom duration.
+
+During the pause:
+
+- Newly sent messages must remain visible.
+- New messages must not be queued for later automatic concealment.
+- Existing hidden messages remain hidden.
+- Previously scheduled messages whose deadlines expire during the pause are concealed when the pause ends.
+
+Store the pause end timestamp so it survives tab reloads.
+
+Display the remaining pause time in the popup.
+
+### 6.3 Peek Mode
+
+Implement a keyboard shortcut to temporarily reveal all locally concealed messages in the current Telegram tab.
+
+Default shortcut:
+
+`Alt + Shift + H`
+
+Behavior:
+
+- First activation: reveal locally concealed messages.
+- Keep their stored hidden states unchanged.
+- Add a subtle visual indication, such as a dashed outline, to messages that are normally concealed.
+- Second activation: conceal them again.
+- Newly loaded concealed messages must also respect the current Peek Mode state.
+
+Peek Mode must not alter Telegram's server-side data.
+
+### 6.4 Immediate manual concealment
+
+Implement another keyboard shortcut:
+
+`Alt + Shift + X`
+
+This must immediately conceal all currently visible outgoing messages in the open chat.
+
+Requirements:
+
+- No countdown.
+- Persist all identifiable message IDs.
+- Operate independently of the automatic timer.
+- Work even when automatic hiding is disabled or paused, because this is an explicit manual action.
+- Apply only to the currently open chat.
+- If the chat or message IDs cannot be reliably identified, do nothing and show an explanation.
+
+### 6.5 Shortcut configuration
+
+Use the native Manifest V3 `commands` API.
+
+Do not build a fake custom keyboard-shortcut registration system.
+
+Provide default shortcuts in the manifest and explain that users can remap them through:
+
+`chrome://extensions/shortcuts`
+
+The shortcuts must be handled by the background service worker and forwarded to the active Telegram tab.
+
+### 6.6 Countdown indicator
+
+Provide an optional setting to display a small countdown badge on outgoing messages.
+
+Example:
+
+`3s`
+
+Requirements:
+
+- Display the remaining time.
+- Update without changing message content.
+- Keep it visually subtle.
+- Do not interfere with clicking or interacting with Telegram messages.
+- Do not insert React-managed child elements into Telegram's message tree.
+- Prefer a CSS pseudo-element or an extension-owned overlay.
+- Remove the indicator when the countdown expires, the message is restored, or Peek Mode is activated.
+
+### 6.7 Hiding scope
+
+Provide two modes.
+
+**Outgoing Messages Only (default)**
+
+Only messages successfully sent by the current user after the relevant chat has been initialized are eligible for new automatic concealment.
+
+Previously stored hidden messages must still be concealed.
+
+Historical outgoing messages loaded through scrolling must not receive new countdowns.
+
+**All Messages (Full Local Chat Wipe)**
+
+Conceal every identifiable message in targeted chats, including existing historical messages and incoming messages.
+
+This mode must work while scrolling through older history, so messages loaded later are concealed too.
+
+In this mode, conceal recognized message objects immediately, without waiting for the outgoing-message countdown.
+
+Exclude unrelated service notifications, date separators, chat headers, and other non-message interface elements.
+
+Clearly communicate that this mode hides both sides of the conversation locally.
+
+### 6.8 Sidebar last-message preview
+
+Add an optional setting to conceal the last-message preview snippet in Telegram's left-hand chat list when that preview corresponds to a locally concealed message.
+
+Requirements:
+
+- Only conceal the preview text.
+- Keep the chat title and other sidebar information visible.
+- Do not hide unread counts or unrelated chat information.
+- Update the preview when a newer message arrives.
+- Do not permanently hide all previews merely because that chat has one historical hidden message.
+
+Only implement this when the active adapter can reliably associate the preview with the relevant chat and hidden message.
+
+If that association cannot be established, leave the preview unchanged rather than hiding the wrong content.
+
+---
+
+## 7. UI and User Experience
+
+Create a clean, modern, dark-mode-friendly interface inspired by Telegram.
+
+Use a consistent design, clear typography, sensible spacing, and accessible controls.
+
+Avoid unnecessary animations and large decorative elements.
+
+### 7.1 Popup
+
+Create:
+
+- `popup.html`
+- `popup.css`
+- `popup.js`
+
+The popup should contain:
+
+1. Master enable/disable switch.
+2. Countdown duration setting.
+3. Current filtering mode.
+4. Current Telegram chat name.
+5. Current chat ID, optionally displayed in smaller secondary text.
+6. Quick-add include/exclude button.
+7. Current automatic hiding scope.
+8. Pause controls and remaining pause duration.
+9. Peek Mode toggle.
+10. Countdown HUD toggle.
+11. Sidebar preview hiding toggle.
+12. Number of stored hidden/pending messages.
+13. Button to open the full settings page.
+
+The popup should remain compact and easy to use.
+
+### 7.2 Options page
+
+Create a separate Options page for functionality that requires more space.
+
+Include:
+
+- Full include list.
+- Full exclude list.
+- Remove individual chats.
+- Rename local chat labels.
+- Restore hidden messages for an individual chat.
+- Master settings.
+- Hiding scope.
+- Countdown settings.
+- Sidebar preview settings.
+- History statistics.
+- Export settings.
+- Import settings.
+- Clear Hidden History button.
+
+### 7.3 Clear Hidden History
+
+Provide a clearly labeled action:
+
+`Clear Hidden History (Restore All Messages)`
+
+This action must:
+
+- Remove every persistent hidden-message record.
+- Remove every pending timer record.
+- Restore affected messages in currently open Telegram tabs.
+- Remove extension-owned concealment markers.
+- Stop future automatic concealment of those deleted records.
+- Synchronize the result across all open Telegram tabs.
+
+Require confirmation before clearing the entire history.
+
+### 7.4 Export and import
+
+Support JSON export/import of:
+
+- Extension settings.
+- Countdown configuration.
+- Filtering mode.
+- Include list.
+- Exclude list.
+- Display preferences.
+
+Use a versioned JSON structure.
+
+Validate imported JSON before applying it.
+
+Offer merge and replace behavior.
+
+Do not include hidden message history in the settings export by default.
+
+Reject malformed or unsupported files without corrupting existing settings.
+
+---
+
+## 8. Extension Architecture
+
+Use a modular Manifest V3 architecture.
+
+The implementation must include a background service worker because the extension uses keyboard commands and must coordinate actions between the popup and Telegram tabs.
+
+Suggested structure:
+
+```text
+telegram-local-message-hider/
+│
+├── manifest.json
+├── background.js
+│
+├── content.js
+├── content.css
+│
+├── popup.html
+├── popup.css
+├── popup.js
+│
+├── options.html
+├── options.css
+├── options.js
+│
+├── icons/
+│   ├── icon16.png
+│   ├── icon32.png
+│   ├── icon48.png
+│   └── icon128.png
+│
+├── tests/
+│   ├── fixtures/
+│   ├── dom-adapters.test.js
+│   ├── timer.test.js
+│   ├── storage.test.js
+│   └── filtering.test.js
+│
+├── README.md
+└── package.json
+```
+
+You may add additional files if they improve modularity or reliability.
+
+### 8.1 manifest.json
+
+Requirements:
+
+- `manifest_version: 3`.
+- Exact Telegram Web host permissions only.
+- Static content-script injection on supported Telegram Web origins.
+- `storage` permission.
+- `activeTab` or other tab permissions only when actually required.
+- `commands` definitions for keyboard shortcuts.
+- Background service worker registration.
+- Popup registration.
+- Actual PNG icon files.
+
+Do not request unnecessary permissions such as `unlimitedStorage`, `webRequest`, or broad all-site access.
+
+Do not request additional permissions without explaining their necessity.
+
+### 8.2 background.js
+
+Responsible for:
+
+- Registering keyboard shortcuts.
+- Identifying the active tab.
+- Forwarding shortcut actions to the correct content script.
+- Handling cross-tab actions where necessary.
+- Coordinating popup messages.
+- Relaying state changes without relying on persistent background execution.
+
+Do not use the service worker as the sole location for countdown timers. MV3 service workers can be suspended.
+
+### 8.3 content.js
+
+Responsible for:
+
+- Detecting the Telegram client.
+- Initializing the appropriate DOM adapter.
+- Identifying the current chat.
+- Identifying messages.
+- Detecting actual send actions.
+- Running MutationObservers.
+- Handling virtualized message recycling.
+- Running and restoring countdowns.
+- Applying and removing concealment classes.
+- Managing Peek Mode.
+- Handling manual immediate concealment.
+- Handling the sidebar preview.
+- Reacting to storage changes.
+- Reporting unsupported or unidentifiable DOM structures safely.
+
+Keep the MutationObserver implementation efficient.
+
+Observe the smallest practical DOM area and use debouncing or requestAnimationFrame batching.
+
+Monitor relevant attribute changes as well as child additions/removals because Telegram may reuse existing DOM elements.
+
+Do not create infinite MutationObserver loops through extension-owned UI changes.
+
+### 8.4 State synchronization
+
+Use `chrome.storage.onChanged` and `chrome.runtime` messaging.
+
+The extension must react immediately when the user changes settings in the popup or Options page.
+
+No Telegram page refresh should be needed when:
+
+- Changing the countdown.
+- Switching filter modes.
+- Adding/removing a chat.
+- Pausing automation.
+- Enabling/disabling automatic hiding.
+- Clearing hidden history.
+
+All open Telegram tabs should receive relevant state changes.
+
+---
+
+## 9. Privacy and Security
+
+The extension must be completely local.
+
+Strict requirements:
+
+- No external API calls.
+- No analytics.
+- No telemetry.
+- No remote scripts.
+- No external fonts or CDNs.
+- No remote configuration.
+- No Telegram API calls.
+- No message deletion actions.
+- No storage of conversation text.
+- No storage of media.
+- No collection or transmission of personal information.
+
+Use `chrome.storage.local` exclusively for persistent extension data.
+
+The only changes made to Telegram must be local DOM/CSS modifications.
+
+The recipient's Telegram application and other devices must remain completely unaffected.
+
+---
+
+## 10. Reliability and Edge Cases
+
+Explicitly handle and test the following:
+
+1. Opening Telegram with an existing conversation.
+2. Opening a chat containing hundreds or thousands of historical messages.
+3. Sending a normal text message.
+4. Sending multiple messages rapidly.
+5. Sending an image.
+6. Sending a photo album.
+7. Sending a video.
+8. Sending documents.
+9. Sending a message with a caption.
+10. Sending a reply.
+11. Forwarding a message.
+12. Loading older messages by scrolling.
+13. Receiving incoming messages while the extension is active.
+14. Switching between chats.
+15. Switching between Telegram Web A and K.
+16. Reloading the Telegram tab.
+17. Closing and reopening the browser.
+18. Telegram rerendering or recycling message elements.
+19. Changing a message's DOM identifier during sending.
+20. Changing the active filter mode.
+21. Disabling and re-enabling the extension's master switch.
+22. Clearing hidden history.
+23. Using Peek Mode while new messages are being loaded.
+24. Sending messages while automation is paused.
+25. Switching between private chats, groups, supergroups, and channels.
+26. Opening a chat whose peer ID cannot be reliably extracted.
+27. Storage reaching its configured cap.
+28. Importing malformed JSON.
+29. Opening multiple Telegram tabs simultaneously.
+
+The extension must not throw uncaught JavaScript errors during normal supported usage.
+
+---
+
+## 11. Testing Requirements
+
+Do not consider the extension finished merely because the files compile.
+
+Create automated tests for the important logic.
+
+At minimum, test:
+
+### Message identification
+- Correct Web A message identification.
+- Correct Web K message identification.
+- Outgoing versus incoming detection.
+- Stable identifier extraction.
+- Message ID normalization.
+- Album grouping.
+
+### Timer behavior
+- Zero-delay concealment.
+- Millisecond timers.
+- Second and minute timers.
+- Invalid input.
+- Multiple simultaneous messages.
+- Pending timer restoration after reload.
+- Expired deadlines.
+- Pause behavior.
+
+### Filtering
+- Global mode.
+- Blacklist mode.
+- Whitelist mode.
+- Unknown chat IDs.
+- Duplicate chat entries.
+- Renamed chat labels.
+
+### Persistence
+- Saving hidden records.
+- Restoring hidden records.
+- Storage cap enforcement.
+- Clearing history.
+- Export/import validation.
+
+### DOM behavior
+- Initial historical messages must not receive timers in outgoing-only mode.
+- Scrolling older messages must not trigger new outgoing countdowns.
+- Recycled DOM nodes must not retain another message's concealment state.
+- Newly sent outgoing messages must be detected.
+- Incoming messages must remain visible in outgoing-only mode.
+- Entire albums must be concealed correctly.
+- Peek Mode must restore and reapply concealment correctly.
+
+Use Node's built-in test runner where practical, avoiding unnecessary dependencies.
+
+If Playwright is available, use it for browser-based DOM fixture tests.
+
+Create representative fixture HTML for Web A and Web K. Do not rely exclusively on synthetic fixtures to claim that the extension has been verified against the actual Telegram application.
+
+### Manual acceptance testing
+
+Include a README checklist for testing in a real authenticated Telegram Web session.
+
+Clearly distinguish:
+
+- Tests actually executed.
+- Synthetic DOM tests.
+- Tests requiring a real Telegram account.
+
+Do not claim to have tested something that you could not actually test.
+
+---
+
+## 12. Final Deliverables
+
+Deliver the complete, ready-to-load unpacked extension.
+
+Every file must contain complete working code.
+
+Do not provide:
+
+- Pseudocode.
+- Placeholder functions.
+- TODO comments replacing implementation.
+- Missing CSS.
+- Missing icons.
+- Incomplete HTML.
+- References to files that do not exist.
+- Fake successful test results.
+
+Include:
+
+1. All source files.
+2. All required icon assets.
+3. Complete Manifest V3 configuration.
+4. Popup UI.
+5. Options UI.
+6. Background service worker.
+7. Content script.
+8. DOM adapters for each supported client.
+9. Persistent storage implementation.
+10. Automated tests.
+11. README with installation and usage instructions.
+
+If you have filesystem access, create the actual extension directory and all its files, then run the available tests and check the finished manifest.
+
+Otherwise, output every file in a separate, clearly labeled code block containing its entire contents.
+
+Finally, provide concise installation instructions:
+
+1. Open `chrome://extensions`.
+2. Enable Developer mode.
+3. Click Load unpacked.
+4. Select the extension directory.
+5. Open Telegram Web and test the extension.
+
+Also explain how to configure the keyboard shortcuts.
+
+## 13. Final Quality Standard
+
+The final result must prioritize correctness over pretending to support every possible Telegram DOM variant.
+
+The most important requirements, in order of priority, are:
+
+1. Never hide an old outgoing message accidentally.
+2. Correctly identify newly sent messages.
+3. Correctly associate messages with their chat IDs.
+4. Conceal messages without breaking Telegram's virtualized message list.
+5. Persist hidden messages across reloads and chat switches.
+6. Ensure the timer behaves consistently.
+7. Make the filtering system reliable.
+8. Synchronize changes immediately across extension components.
+9. Keep the extension completely local and private.
+10. Provide a complete and usable interface.
+
+If an unsupported Telegram client or changed DOM structure is encountered, fail safely, report the problem, and leave messages visible rather than applying potentially incorrect hiding behavior.
+
+Do not describe the result as 100% guaranteed. Instead, demonstrate its reliability through actual implementation, automated tests, documented compatibility, and honest reporting of any unverified behavior.
+
+**The task is not complete until the entire extension has been implemented and the available tests have been executed.**
