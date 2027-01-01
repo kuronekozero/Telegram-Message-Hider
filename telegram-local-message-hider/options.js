@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Options Page Controller
+ * Telegram Message Hider — Options Page Controller
  */
 (function () {
   'use strict';
@@ -19,6 +19,9 @@
     messageMode: document.getElementById('opt-message-mode'),
     viewingOnly: document.getElementById('opt-viewing-only'),
     countdown: document.getElementById('opt-countdown'),
+    countdownOpacity: document.getElementById('opt-countdown-opacity'),
+    countdownOpacityValue: document.getElementById('opt-countdown-opacity-value'),
+    countdownPreview: document.getElementById('opt-countdown-preview'),
     preview: document.getElementById('opt-preview'),
     excludeCount: document.getElementById('exclude-count'),
     excludePeerInput: document.getElementById('exclude-peer-input'),
@@ -205,6 +208,12 @@
     els.messageMode.value = settings.messageMode;
     els.viewingOnly.checked = settings.onlyCountWhenViewingChat;
     els.countdown.checked = settings.showCountdown;
+    const opacity = Storage.normalizeCountdownOpacity(settings.countdownOpacity);
+    const pct = Math.round(opacity * 100);
+    els.countdownOpacity.value = String(pct);
+    els.countdownOpacityValue.textContent = `${pct}%`;
+    els.countdownPreview.style.opacity = String(opacity);
+    els.countdownOpacity.disabled = !settings.showCountdown;
     els.preview.checked = settings.hideSidebarPreview;
 
     els.excludeCount.textContent = `${settings.excludeList.length} chat${settings.excludeList.length === 1 ? '' : 's'}`;
@@ -222,6 +231,14 @@
     els.messageMode.addEventListener('change', () => savePatch({ messageMode: els.messageMode.value }));
     els.viewingOnly.addEventListener('change', () => savePatch({ onlyCountWhenViewingChat: els.viewingOnly.checked }));
     els.countdown.addEventListener('change', () => savePatch({ showCountdown: els.countdown.checked }));
+    els.countdownOpacity.addEventListener('input', () => {
+      const opacity = Number(els.countdownOpacity.value) / 100;
+      els.countdownOpacityValue.textContent = `${els.countdownOpacity.value}%`;
+      els.countdownPreview.style.opacity = String(opacity);
+    });
+    els.countdownOpacity.addEventListener('change', () => {
+      savePatch({ countdownOpacity: Number(els.countdownOpacity.value) / 100 });
+    });
     els.preview.addEventListener('change', () => savePatch({ hideSidebarPreview: els.preview.checked }));
 
     els.delaySave.addEventListener('click', async () => {

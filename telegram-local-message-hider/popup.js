@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Popup Controller
+ * Telegram Message Hider — Popup Controller
  */
 (function () {
   'use strict';
@@ -24,12 +24,12 @@
     filterMode: document.getElementById('filter-mode'),
     hidingScope: document.getElementById('hiding-scope'),
     messageMode: document.getElementById('message-mode'),
-    pauseStatus: document.getElementById('pause-status'),
-    resumeBtn: document.getElementById('resume-btn'),
     peekBtn: document.getElementById('peek-btn'),
     manualHideBtn: document.getElementById('manual-hide-btn'),
     viewingOnlyToggle: document.getElementById('viewing-only-toggle'),
     countdownToggle: document.getElementById('countdown-toggle'),
+    countdownOpacity: document.getElementById('countdown-opacity'),
+    countdownOpacityValue: document.getElementById('countdown-opacity-value'),
     previewToggle: document.getElementById('preview-toggle'),
     storageCount: document.getElementById('storage-count'),
     openOptionsBtn: document.getElementById('open-options-btn'),
@@ -37,9 +37,7 @@
 
   let settings = Storage.normalizeSettings(Constants.DEFAULT_SETTINGS);
   let records = {};
-  let pauseUntil = 0;
   let activeTabState = null;
-  let pauseTickId = null;
 
   function showBanner(msg, isError) {
     if (!msg) {
@@ -62,17 +60,11 @@
     }
   }
 
-  function renderPauseStatus() {
-    const rem = Timer.getPauseRemainingMs(pauseUntil, Date.now());
-    if (rem > 0) {
-      const mins = Math.floor(rem / 60000);
-      const secs = Math.ceil((rem % 60000) / 1000);
-      els.pauseStatus.textContent = `Paused · ${mins}m ${String(secs).padStart(2, '0')}s`;
-      els.resumeBtn.classList.remove('hidden');
-    } else {
-      els.pauseStatus.textContent = settings.enabled ? 'Active' : 'Disabled';
-      els.resumeBtn.classList.add('hidden');
-    }
+  function renderOpacity() {
+    const pct = Math.round(Storage.normalizeCountdownOpacity(settings.countdownOpacity) * 100);
+    els.countdownOpacity.value = String(pct);
+    els.countdownOpacityValue.textContent = `${pct}%`;
+    els.countdownOpacity.disabled = !settings.showCountdown;
   }
 
   function renderActiveChat() {
@@ -131,7 +123,7 @@
     els.countdownToggle.checked = settings.showCountdown;
     els.previewToggle.checked = settings.hideSidebarPreview;
     renderDelayControls();
-    renderPauseStatus();
+    renderOpacity();
     renderActiveChat();
 
     const stats = Storage.getRecordStats(records);
@@ -215,6 +207,16 @@
       saveSettingsPatch({ showCountdown: els.countdownToggle.checked });
     });
 
+    els.countdownOpacity.addEventListener('input', () => {
+      const pct = Number(els.countdownOpacity.value);
+      els.countdownOpacityValue.textContent = `${pct}%`;
+    });
+
+    els.countdownOpacity.addEventListener('change', () => {
+      const pct = Number(els.countdownOpacity.value);
+      saveSettingsPatch({ countdownOpacity: pct / 100 });
+    });
+
     els.previewToggle.addEventListener('change', () => {
       saveSettingsPatch({ hideSidebarPreview: els.previewToggle.checked });
     });
@@ -252,20 +254,6 @@
       }
     });
 
-    for (const btn of document.querySelectorAll('[data-pause-min]')) {
-      btn.addEventListener('click', async () => {
-        const minutes = Number(btn.dataset.pauseMin);
-        const res = Timer.computePauseUntil(minutes, Date.now());
-        if (!res.ok) return;
-        pauseUntil = await storageClient.savePauseUntil(res.pauseUntil);
-        renderPauseStatus();
-      });
-    }
-
-    els.resumeBtn.addEventListener('click', async () => {
-      pauseUntil = await storageClient.savePauseUntil(0);
-      renderPauseStatus();
-    });
 
     els.peekBtn.addEventListener('click', async () => {
       const res = await chrome.runtime.sendMessage({
@@ -304,16 +292,10 @@
     const loaded = await storageClient.loadAll();
     settings = loaded.settings;
     records = loaded.records;
-    pauseUntil = loaded.pauseUntil;
 
     renderAll();
     bindEvents();
     await refreshTabState();
-
-    pauseTickId = setInterval(renderPauseStatus, 1000);
-    window.addEventListener('unload', () => {
-      if (pauseTickId) clearInterval(pauseTickId);
-    });
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'local') return;
@@ -322,10 +304,6 @@
       }
       if (changes[Constants.STORAGE_KEYS.RECORDS]) {
         records = changes[Constants.STORAGE_KEYS.RECORDS].newValue || {};
-      }
-      if (changes[Constants.STORAGE_KEYS.PAUSE_UNTIL]) {
-        const val = changes[Constants.STORAGE_KEYS.PAUSE_UNTIL].newValue;
-        pauseUntil = typeof val === 'number' ? val : 0;
       }
       renderAll();
     });

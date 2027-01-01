@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Duration Parser, Deadlines & Pause Logic
+ * Telegram Message Hider — Duration Parser & Deadlines
  * Uses Date.now() timestamps so throttled/suspended tabs catch up accurately.
  */
 (function (root, factory) {
@@ -153,45 +153,18 @@
     return now + delay;
   }
 
-  function isPaused(pauseUntil, nowMs) {
-    const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    return typeof pauseUntil === 'number' && pauseUntil > now;
-  }
-
-  function getPauseRemainingMs(pauseUntil, nowMs) {
-    const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    if (typeof pauseUntil !== 'number' || pauseUntil <= now) return 0;
-    return pauseUntil - now;
-  }
-
-  function computePauseUntil(minutes, nowMs) {
-    const num = Number(minutes);
-    if (!Number.isFinite(num) || num <= 0) {
-      return { ok: false, error: 'Pause duration must be greater than 0 minutes.' };
-    }
-    const ms = Math.round(num * 60 * 1000);
-    if (ms > Constants.MAX_PAUSE_MS) {
-      return { ok: false, error: 'Pause duration cannot exceed 24 hours.' };
-    }
-    const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    return { ok: true, pauseUntil: now + ms, durationMs: ms };
-  }
-
   /**
-   * Evaluates all pending records against current timestamp & pause state.
-   * Note: During pause, previously scheduled messages stay pending and are NOT
-   * hidden until the pause ends; once pause ends, overdue messages hide immediately.
+   * Evaluates all pending records against current timestamp.
    */
   function evaluatePendingRecords(records, nowMs, options) {
     const opts = options || {};
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    const paused = isPaused(opts.pauseUntil, now);
     const enabled = opts.enabled !== false;
 
     const dueKeys = [];
     const activePending = [];
 
-    if (!enabled || paused) {
+    if (!enabled) {
       return { dueKeys, activePending, suspended: true };
     }
 
@@ -222,7 +195,6 @@
   function advancePendingRecords(records, nowMs, options) {
     const opts = options || {};
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    const paused = isPaused(opts.pauseUntil, now);
     const enabled = opts.enabled !== false;
     const onlyWhenViewing = Boolean(opts.onlyCountWhenViewingChat);
     const tabVisible = opts.tabVisible !== false;
@@ -232,7 +204,7 @@
         : null;
 
     if (!onlyWhenViewing) {
-      const wall = evaluatePendingRecords(records, now, { enabled, pauseUntil: opts.pauseUntil });
+      const wall = evaluatePendingRecords(records, now, { enabled });
       return { ...wall, changedKeys: [] };
     }
 
@@ -246,7 +218,6 @@
 
       const isViewingThisChat =
         enabled &&
-        !paused &&
         tabVisible &&
         activeChatPeerId !== null &&
         String(rec.chatPeerId) === activeChatPeerId;
@@ -297,7 +268,7 @@
       dueKeys,
       activePending,
       changedKeys,
-      suspended: !enabled || paused,
+      suspended: !enabled,
     };
   }
 
@@ -403,9 +374,6 @@
     formatCountdownBadge,
     splitDuration,
     computeDeadline,
-    isPaused,
-    getPauseRemainingMs,
-    computePauseUntil,
     evaluatePendingRecords,
     advancePendingRecords,
     matchesScope,

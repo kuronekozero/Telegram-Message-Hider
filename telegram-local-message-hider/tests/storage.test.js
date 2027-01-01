@@ -94,6 +94,7 @@ test('export/import validates JSON schema and supports merge/replace', () => {
     scope: Constants.HIDING_SCOPES.INCOMING_ONLY,
     messageMode: Constants.MESSAGE_MODES.EXISTING_AND_NEW,
     showCountdown: true,
+    countdownOpacity: 0.4,
     hideSidebarPreview: false,
     onlyCountWhenViewingChat: true,
   });
@@ -107,17 +108,24 @@ test('export/import validates JSON schema and supports merge/replace', () => {
   assert.equal(validCheck.ok, true);
   assert.equal(validCheck.settings.scope, Constants.HIDING_SCOPES.INCOMING_ONLY);
   assert.equal(validCheck.settings.messageMode, Constants.MESSAGE_MODES.EXISTING_AND_NEW);
+  assert.equal(validCheck.settings.countdownOpacity, 0.4);
   assert.equal(validCheck.settings.onlyCountWhenViewingChat, true);
 
-  // Older exports omitting messageMode stay valid and default to new_only
+  assert.equal(Storage.normalizeCountdownOpacity(0), Constants.MIN_COUNTDOWN_OPACITY);
+  assert.equal(Storage.normalizeCountdownOpacity(5), Constants.MAX_COUNTDOWN_OPACITY);
+  assert.equal(Storage.normalizeCountdownOpacity('bad'), Constants.DEFAULT_COUNTDOWN_OPACITY);
+
+  // Older exports omitting messageMode and countdownOpacity stay valid with defaults
   const legacyExport = {
     ...exported,
     settings: { ...baseSettings },
   };
   delete legacyExport.settings.messageMode;
+  delete legacyExport.settings.countdownOpacity;
   const legacyCheck = Storage.validateSettingsImport(JSON.stringify(legacyExport));
   assert.equal(legacyCheck.ok, true);
   assert.equal(legacyCheck.settings.messageMode, Constants.MESSAGE_MODES.NEW_ONLY);
+  assert.equal(legacyCheck.settings.countdownOpacity, Constants.DEFAULT_COUNTDOWN_OPACITY);
 
   // Malformed JSON and bad schema rejected cleanly
   assert.equal(Storage.validateSettingsImport('{bad json').ok, false);
@@ -132,6 +140,12 @@ test('export/import validates JSON schema and supports merge/replace', () => {
   assert.equal(
     Storage.validateSettingsImport(
       JSON.stringify({ ...exported, settings: { ...baseSettings, messageMode: 'bogus' } })
+    ).ok,
+    false
+  );
+  assert.equal(
+    Storage.validateSettingsImport(
+      JSON.stringify({ ...exported, settings: { ...baseSettings, countdownOpacity: 2 } })
     ).ok,
     false
   );

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Telegram Local Message Hider — Settings</title>
+    <title>Telegram Message Hider — Settings</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
@@ -12,7 +12,7 @@
         <div class="brand">
           <img src="icons/icon48.png" alt="" width="28" height="28" class="brand-icon" />
           <div>
-            <h1>Telegram Local Message Hider</h1>
+            <h1>Telegram Message Hider</h1>
             <p class="subtitle">Local-only settings. No data ever leaves your browser.</p>
           </div>
         </div>
@@ -86,6 +86,18 @@
               <input id="opt-countdown" type="checkbox" />
               <span>Show countdown badge on pending messages</span>
             </label>
+            <div class="opacity-control">
+              <div class="opacity-header">
+                <label class="meta" for="opt-countdown-opacity">Timer opacity</label>
+                <span id="opt-countdown-opacity-value" class="meta tabular">65%</span>
+              </div>
+              <div class="opacity-row">
+                <input id="opt-countdown-opacity" class="range-input" type="range" min="5" max="100" step="5" value="65" />
+                <div class="badge-preview-wrap" aria-label="Timer preview">
+                  <span id="opt-countdown-preview" class="badge-preview">42s</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="field">
@@ -169,6 +181,29 @@
           Default shortcuts: <code class="mono">Alt+Shift+H</code> for Peek Mode and <code class="mono">Alt+Shift+X</code> to hide matching messages.
           Remap anytime at <code class="mono">chrome://extensions/shortcuts</code>.
         </p>
+      </section>
+
+      <section class="panel">
+        <h2>About</h2>
+        <div class="about-grid">
+          <div class="about-row">
+            <span class="about-label">Creator</span>
+            <span class="about-value">kuronek0zero Timofei Popov</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">Version</span>
+            <span class="about-value tabular">1.0.0</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">GitHub</span>
+            <a
+              class="about-link"
+              href="https://github.com/kuronekozero/Telegram-Message-Hider"
+              target="_blank"
+              rel="noopener noreferrer"
+            >https://github.com/kuronekozero/Telegram-Message-Hider</a>
+          </div>
+        </div>
       </section>
     </div>
 

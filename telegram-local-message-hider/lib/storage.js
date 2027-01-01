@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Persistent Storage Layer (chrome.storage.local)
+ * Telegram Message Hider — Persistent Storage Layer (chrome.storage.local)
  *
  * Security & privacy invariants:
  * - Uses chrome.storage.local ONLY (never chrome.storage.sync).
@@ -47,6 +47,14 @@
     return `${client}:${peer}:${mid}`;
   }
 
+  function normalizeCountdownOpacity(value) {
+    const min = Constants.MIN_COUNTDOWN_OPACITY;
+    const max = Constants.MAX_COUNTDOWN_OPACITY;
+    const fallback = Constants.DEFAULT_COUNTDOWN_OPACITY;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+    return Math.round(Math.max(min, Math.min(max, value)) * 100) / 100;
+  }
+
   /**
    * Returns a normalized settings object merged safely with defaults.
    */
@@ -77,6 +85,7 @@
         typeof src.showCountdown === 'boolean'
           ? src.showCountdown
           : Constants.DEFAULT_SETTINGS.showCountdown,
+      countdownOpacity: normalizeCountdownOpacity(src.countdownOpacity),
       hideSidebarPreview:
         typeof src.hideSidebarPreview === 'boolean'
           ? src.hideSidebarPreview
@@ -350,6 +359,16 @@
       return { ok: false, error: 'Invalid "messageMode" value.' };
     }
 
+    if (
+      s.countdownOpacity !== undefined &&
+      (typeof s.countdownOpacity !== 'number' ||
+        !Number.isFinite(s.countdownOpacity) ||
+        s.countdownOpacity < Constants.MIN_COUNTDOWN_OPACITY ||
+        s.countdownOpacity > Constants.MAX_COUNTDOWN_OPACITY)
+    ) {
+      return { ok: false, error: 'Invalid "countdownOpacity" value. Must be 0.05 to 1.' };
+    }
+
     if (!Array.isArray(s.includeList) || !Array.isArray(s.excludeList)) {
       return { ok: false, error: 'Invalid includeList/excludeList: expected arrays.' };
     }
@@ -426,7 +445,6 @@
         Constants.STORAGE_KEYS.SETTINGS,
         Constants.STORAGE_KEYS.RECORDS,
         Constants.STORAGE_KEYS.RECORD_ORDER,
-        Constants.STORAGE_KEYS.PAUSE_UNTIL,
       ]);
       const settings = normalizeSettings(data[Constants.STORAGE_KEYS.SETTINGS]);
       const capped = enforceRecordCap(
@@ -434,15 +452,10 @@
         data[Constants.STORAGE_KEYS.RECORD_ORDER],
         Constants.MAX_RECORDS
       );
-      const pauseUntil =
-        typeof data[Constants.STORAGE_KEYS.PAUSE_UNTIL] === 'number'
-          ? data[Constants.STORAGE_KEYS.PAUSE_UNTIL]
-          : 0;
       return {
         settings,
         records: capped.records,
         order: capped.order,
-        pauseUntil,
       };
     }
 
@@ -459,12 +472,6 @@
         [Constants.STORAGE_KEYS.RECORD_ORDER]: capped.order,
       });
       return capped;
-    }
-
-    async function savePauseUntil(pauseUntil) {
-      const value = typeof pauseUntil === 'number' && pauseUntil > 0 ? pauseUntil : 0;
-      await set({ [Constants.STORAGE_KEYS.PAUSE_UNTIL]: value });
-      return value;
     }
 
     async function clearHistory() {
@@ -487,7 +494,6 @@
       loadAll,
       saveSettings,
       saveRecords,
-      savePauseUntil,
       clearHistory,
       restoreChat,
     };
@@ -495,6 +501,7 @@
 
   return {
     makeCompositeKey,
+    normalizeCountdownOpacity,
     normalizeSettings,
     sanitizeRecord,
     enforceRecordCap,

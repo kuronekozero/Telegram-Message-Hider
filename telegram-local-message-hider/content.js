@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Content Script Engine
+ * Telegram Message Hider — Content Script Engine
  *
  * Strictly client-side visual modification:
  * - Never deletes server messages, calls MTProto, or touches Telegram internal state.
@@ -24,7 +24,6 @@
     settings: { ...Constants.DEFAULT_SETTINGS },
     records: {},
     order: [],
-    pauseUntil: 0,
     peekMode: false,
     activeChat: {
       clientVersion: Constants.CLIENT_VERSIONS.UNKNOWN,
@@ -145,14 +144,19 @@
       clearCountdownFromNode(el);
     }
 
-    const paused = Timer.isPaused(state.pauseUntil, Date.now());
-    if (state.settings.showCountdown && !state.peekMode && state.settings.enabled && !paused) {
+    if (state.settings.showCountdown && !state.peekMode && state.settings.enabled) {
       toggleClass(anchor, Constants.CSS_CLASSES.COUNTING, true);
       setAttrIfChanged(anchor, Constants.DATA_ATTRS.COUNTDOWN, Timer.formatCountdownBadge(remainingMs));
       setAttrIfChanged(anchor, Constants.DATA_ATTRS.DIR, dir);
     } else {
       clearCountdownMarkers(el);
     }
+  }
+
+  function applyBadgeOpacity() {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    const opacity = Storage.normalizeCountdownOpacity(state.settings.countdownOpacity);
+    document.documentElement.style.setProperty('--tlmh-badge-opacity', String(opacity));
   }
 
   function scheduleSaveRecords() {
@@ -367,7 +371,6 @@
       const now = Date.now();
       const res = Timer.advancePendingRecords(state.records, now, {
         enabled: state.settings.enabled,
-        pauseUntil: state.pauseUntil,
         onlyCountWhenViewingChat: true,
         tabVisible: false,
         activeChatPeerId: null,
@@ -397,11 +400,9 @@
     const now = Date.now();
     const elements = state.adapter.getMessageElements(document);
     const chat = state.activeChat;
-    const paused = Timer.isPaused(state.pauseUntil, now);
     const chatEligible =
       chat.identifiable &&
       state.settings.enabled &&
-      !paused &&
       Filtering.shouldAutoHideChat(state.settings, chat.peerId);
 
     for (const el of elements) {
@@ -433,7 +434,7 @@
           const isDue = state.settings.onlyCountWhenViewingChat
             ? remaining <= 0
             : now >= rec.hideAt;
-          if (state.settings.enabled && !paused && isDue) {
+          if (state.settings.enabled && isDue) {
             rec.state = Constants.RECORD_STATES.HIDDEN;
             rec.hiddenAt = now;
             rec.remainingMs = 0;
@@ -551,21 +552,8 @@
     }
 
     const now = Date.now();
-    const paused = Timer.isPaused(state.pauseUntil, now);
-
-    if (paused) {
-      // Wake up right when pause expires so overdue previously-scheduled items hide.
-      const wakeIn = Math.min(Timer.getPauseRemainingMs(state.pauseUntil, now) + 50, 60000);
-      state.sweepTimerId = setTimeout(() => {
-        state.sweepTimerId = null;
-        runSweep();
-      }, wakeIn);
-      return;
-    }
-
     const evalRes = Timer.advancePendingRecords(state.records, now, {
       enabled: state.settings.enabled,
-      pauseUntil: state.pauseUntil,
       onlyCountWhenViewingChat: state.settings.onlyCountWhenViewingChat,
       tabVisible: typeof document !== 'undefined' ? !document.hidden : true,
       activeChatPeerId: state.activeChat.identifiable ? state.activeChat.peerId : null,
@@ -598,7 +586,6 @@
     const now = Date.now();
     const evalRes = Timer.advancePendingRecords(state.records, now, {
       enabled: state.settings.enabled,
-      pauseUntil: state.pauseUntil,
       onlyCountWhenViewingChat: state.settings.onlyCountWhenViewingChat,
       tabVisible: typeof document !== 'undefined' ? !document.hidden : true,
       activeChatPeerId: state.activeChat.identifiable ? state.activeChat.peerId : null,
@@ -744,7 +731,6 @@
       if (state.settings.onlyCountWhenViewingChat) {
         Timer.advancePendingRecords(state.records, Date.now(), {
           enabled: state.settings.enabled,
-          pauseUntil: state.pauseUntil,
           onlyCountWhenViewingChat: true,
           tabVisible: false,
           activeChatPeerId: null,
@@ -860,6 +846,7 @@
       const prevSettings = state.settings;
       const nextSettings = Storage.normalizeSettings(changes[Constants.STORAGE_KEYS.SETTINGS].newValue);
       state.settings = nextSettings;
+      applyBadgeOpacity();
       const now = Date.now();
       const recRes = Timer.reconcilePendingRecords(
         state.records,
@@ -923,10 +910,6 @@
       }
     }
 
-    if (changes[Constants.STORAGE_KEYS.PAUSE_UNTIL]) {
-      const raw = changes[Constants.STORAGE_KEYS.PAUSE_UNTIL].newValue;
-      state.pauseUntil = typeof raw === 'number' ? raw : 0;
-    }
 
     if (changes[Constants.STORAGE_KEYS.RECORDS] || changes[Constants.STORAGE_KEYS.RECORD_ORDER]) {
       const nextRecords = changes[Constants.STORAGE_KEYS.RECORDS]
@@ -969,7 +952,6 @@
         chat: state.activeChat,
         peekMode: state.peekMode,
         stats,
-        pauseUntil: state.pauseUntil,
       });
       return false;
     }
@@ -1008,10 +990,10 @@
       state.settings = stored.settings;
       state.records = stored.records;
       state.order = stored.order;
-      state.pauseUntil = stored.pauseUntil;
     } catch (_) {
       state.settings = Storage.normalizeSettings(Constants.DEFAULT_SETTINGS);
     }
+    applyBadgeOpacity();
 
     const detectAndBoot = () => {
       state.clientVersion = DomAdapters.detectClient(location, document);

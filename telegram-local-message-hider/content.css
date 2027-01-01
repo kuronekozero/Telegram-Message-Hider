@@ -1,4 +1,4 @@
-/* Telegram Local Message Hider — Injected Stylesheet
+/* Telegram Message Hider — Injected Stylesheet
  * Preserves virtualized message-list geometry by default using visibility: hidden.
  * Uses CSS pseudo-elements for countdown badges so no child nodes enter React/Solid trees.
  */
@@ -34,11 +34,11 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 13px;
-  color: rgba(255, 255, 255, 0.48);
-  background-color: rgba(18, 18, 22, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(18, 18, 22, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px;
-  opacity: 0.65;
+  opacity: var(--tlmh-badge-opacity, 0.65);
   pointer-events: none !important;
   user-select: none !important;
   z-index: 20;

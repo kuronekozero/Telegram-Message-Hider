@@ -43,7 +43,7 @@ test('formatDuration, formatCountdownBadge, and splitDuration round-trip cleanly
   assert.deepEqual(Timer.splitDuration(500), { value: 500, unit: 'ms' });
 });
 
-test('evaluatePendingRecords handles overdue deadlines, multiple messages, and pause suspension', () => {
+test('evaluatePendingRecords handles overdue deadlines, multiple messages, and master disable', () => {
   const records = {
     'web-a:1:10': { state: 'pending', hideAt: 1000 },
     'web-a:1:11': { state: 'pending', hideAt: 2500 },
@@ -51,42 +51,22 @@ test('evaluatePendingRecords handles overdue deadlines, multiple messages, and p
     'web-a:1:13': { state: 'hidden', hideAt: 500 },
   };
 
-  // While paused, nothing becomes due even if deadline passed
-  const pausedRes = Timer.evaluatePendingRecords(records, 3000, {
+  // While enabled, overdue messages fire immediately while future ones stay active
+  const activeRes = Timer.evaluatePendingRecords(records, 4001, {
     enabled: true,
-    pauseUntil: 4000,
   });
-  assert.equal(pausedRes.suspended, true);
-  assert.deepEqual(pausedRes.dueKeys, []);
-
-  // Once pause ends at 4001, overdue messages fire immediately while future ones stay active
-  const resumedRes = Timer.evaluatePendingRecords(records, 4001, {
-    enabled: true,
-    pauseUntil: 4000,
-  });
-  assert.equal(resumedRes.suspended, false);
-  assert.deepEqual(resumedRes.dueKeys, ['web-a:1:10', 'web-a:1:11']);
-  assert.equal(resumedRes.activePending.length, 1);
-  assert.equal(resumedRes.activePending[0].key, 'web-a:1:12');
-  assert.equal(resumedRes.activePending[0].remainingMs, 999);
+  assert.equal(activeRes.suspended, false);
+  assert.deepEqual(activeRes.dueKeys, ['web-a:1:10', 'web-a:1:11']);
+  assert.equal(activeRes.activePending.length, 1);
+  assert.equal(activeRes.activePending[0].key, 'web-a:1:12');
+  assert.equal(activeRes.activePending[0].remainingMs, 999);
 
   // Disabled master switch suspends sweep
   const disabledRes = Timer.evaluatePendingRecords(records, 9999, {
     enabled: false,
-    pauseUntil: 0,
   });
   assert.equal(disabledRes.suspended, true);
   assert.deepEqual(disabledRes.dueKeys, []);
-});
-
-test('computePauseUntil validates positive durations up to 24h', () => {
-  const res = Timer.computePauseUntil(5, 10000);
-  assert.equal(res.ok, true);
-  assert.equal(res.pauseUntil, 10000 + 300000);
-  assert.equal(Timer.isPaused(res.pauseUntil, 15000), true);
-  assert.equal(Timer.isPaused(res.pauseUntil, res.pauseUntil), false);
-  assert.equal(Timer.computePauseUntil(0).ok, false);
-  assert.equal(Timer.computePauseUntil(24 * 60 + 1).ok, false);
 });
 
 test('defaults use 1-minute minimum preset, all_messages scope, and viewing-only countdown', () => {
@@ -121,7 +101,6 @@ test('advancePendingRecords freezes countdown when switching chats or hiding tab
   // Viewing chat 111 for 15s: chat 111 drops to 45s, chat 222 stays frozen at 60s
   const r1 = Timer.advancePendingRecords(records, 16000, {
     enabled: true,
-    pauseUntil: 0,
     onlyCountWhenViewingChat: true,
     tabVisible: true,
     activeChatPeerId: '111',
@@ -135,7 +114,6 @@ test('advancePendingRecords freezes countdown when switching chats or hiding tab
   // Switch tab hidden for 2 minutes: chat 111 freezes at 45s and clears lastTickAt
   Timer.advancePendingRecords(records, 136000, {
     enabled: true,
-    pauseUntil: 0,
     onlyCountWhenViewingChat: true,
     tabVisible: false,
     activeChatPeerId: '111',
@@ -146,7 +124,6 @@ test('advancePendingRecords freezes countdown when switching chats or hiding tab
   // Return to tab on chat 111: resumes at 45s (does NOT expire immediately)
   const r3 = Timer.advancePendingRecords(records, 136000, {
     enabled: true,
-    pauseUntil: 0,
     onlyCountWhenViewingChat: true,
     tabVisible: true,
     activeChatPeerId: '111',
@@ -158,7 +135,6 @@ test('advancePendingRecords freezes countdown when switching chats or hiding tab
   // Keep viewing chat 111 for 45s more -> now expires!
   const r4 = Timer.advancePendingRecords(records, 181000, {
     enabled: true,
-    pauseUntil: 0,
     onlyCountWhenViewingChat: true,
     tabVisible: true,
     activeChatPeerId: '111',

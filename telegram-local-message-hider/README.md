@@ -1,132 +1,119 @@
-# Telegram Local Message Hider
+# Telegram Message Hider
 
-A privacy-first, Manifest V3 Chromium extension (Chrome, Edge, Brave) that automatically conceals your own outgoing messages locally in Telegram Web after a configurable countdown.
+A lightweight, privacy-first browser extension for Chromium browsers (Chrome, Edge, Brave) that automatically hides Telegram Web messages locally after a customizable countdown timer.
 
-**Client-side only:** This extension never deletes messages from Telegram's servers, never modifies Telegram account data, never calls MTProto or external APIs, and never stores message text, attachments, or media URLs. Recipients continue to see every message normally.
+> **Client-side only:** This extension never deletes messages from Telegram's servers, never modifies your account data, never calls Telegram APIs, and never stores message text, media, or links. Other people in the chat continue to see every message normally.
 
 ---
 
-## Installation (Load Unpacked)
+## Screenshots
 
-1. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
-2. Enable **Developer mode** in the top-right corner.
-3. Click **Load unpacked**.
-4. Select the `telegram-local-message-hider` directory.
-5. Open Telegram Web (`https://web.telegram.org/a/` or `https://web.telegram.org/k/`) and test with the toolbar icon.
+### Extension Popup
+![Telegram Message Hider popup](screenshots/popup.png)
+
+### Settings Page
+![Telegram Message Hider settings page](screenshots/settings.png)
+
+### Subtle Countdown Badges
+![Countdown badge preview](screenshots/countdown-preview.png)
+
+*Note: The countdown badge preview above is a local visual render using `content.css` showing default 65% opacity (top two bubbles) and 35% opacity (bottom bubble).*
+
+---
+
+## Features
+
+- **Customizable countdown timer** — Preset buttons from `1m` to `1h` (`1m`, `5m`, `15m`, `30m`, `1h`), or enter any custom value in `ms`, `s`, `m`, or `h` up to 24 hours.
+- **Adjustable timer opacity** — Slider from `5%` to `100%` in both the popup and settings page with a live preview badge so timers stay subtle and unobtrusive.
+- **Live settings updates** — Changing scope, timer mode, duration, filters, viewing-only mode, or the master switch immediately cancels, removes, or reschedules already-running timers.
+- **Choose who to hide** — Apply timers to **All Messages**, **Partner's Messages Only**, or **My Messages Only**.
+- **Choose which messages get timers** — Hide **New messages only** (keep existing history visible) or **Old & new messages** (start timers on already-visible messages too).
+- **Count down only while viewing the chat** — Enabled by default. Timers stop when you switch chats, switch browser tabs, or minimize Telegram Web, and resume where they left off when you return.
+- **Per-chat filtering** — Use **Include Everything**, **All Chats Except Excluded**, or **Only Included Chats** with quick-add support from the active chat.
+- **Hide chat list previews** — Optionally blank last-message text snippets under eligible chat names in the left sidebar.
+- **Peek Mode & Manual Hide** — Temporarily reveal hidden messages with `Alt+Shift+H` or hide all matching visible messages immediately with `Alt+Shift+X`.
+- **Backup & restore settings** — Export and import settings JSON with merge or replace mode (hidden message metadata is excluded).
+- **Local storage cap** — Stores up to 10,000 metadata-only records in `chrome.storage.local` (FIFO eviction) so storage stays fast and well within Chromium's default ~10 MB limit without requesting extra permissions.
+
+---
+
+## Installation
+
+Since this extension is loaded locally in developer mode:
+
+1. Download or clone this repository:
+   ```bash
+   git clone https://github.com/kuronekozero/Telegram-Message-Hider.git
+   ```
+   Or download the latest release `.zip` and extract it to a folder on your computer.
+2. Open your Chromium browser and go to:
+   - Chrome: `chrome://extensions`
+   - Edge: `edge://extensions`
+   - Brave: `brave://extensions`
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked**.
+5. Select the extracted extension folder (the folder containing `manifest.json`).
+6. Open Telegram Web at `https://web.telegram.org/a/` or `https://web.telegram.org/k/` and click the extension icon in your toolbar.
+
+---
+
+## Usage
+
+- **Popup:** Toggle auto-hiding on or off, set the timer duration, pick who to hide (`All Messages`, `Partner's Only`, `My Messages Only`), choose `New only` or `All old & new`, adjust **Timer opacity**, switch filtering modes, or toggle **Hide chat list previews**.
+- **Settings page:** Click **Open settings** in the popup to manage Included/Excluded chat lists, inspect or clear stored hidden history, export/import settings JSON, and adjust **Timer opacity** with a live preview.
 
 ### Keyboard Shortcuts
 
-The extension uses the native Manifest V3 `commands` API:
+| Shortcut | Action |
+| --- | --- |
+| `Alt + Shift + H` | Toggle **Peek Mode** to temporarily reveal locally hidden messages |
+| `Alt + Shift + X` | **Hide Matching** visible messages in the current chat immediately |
 
-- **`Alt + Shift + H`** — Toggle **Peek Mode** (temporarily reveal locally concealed messages with a dashed outline; press again to re-conceal).
-- **`Alt + Shift + X`** — **Manual Hide Outgoing** (immediately conceal all currently visible identifiable outgoing messages in the open chat, even when auto-hiding is paused or disabled).
-
-To remap these shortcuts, open:
-
-```text
-chrome://extensions/shortcuts
-```
+Shortcuts can be remapped anytime at `chrome://extensions/shortcuts`.
 
 ---
 
 ## Client Compatibility
 
-| Client | URL | Status | Notes |
-| --- | --- | --- | --- |
-| Telegram Web A | `https://web.telegram.org/a/` | Dedicated adapter | Matches `.MessageList .Message[data-message-id]`, `.Message[id^="message-"]`, `.own`, hash route `#<peerId>`. |
-| Telegram Web K | `https://web.telegram.org/k/` | Dedicated adapter | Matches `.bubble[data-mid]`, `.is-out`, `.chat.active[data-peer-id]`, hash route `#<peerId>`. |
-| Telegram Web Z | `https://webz.telegram.org/` | Not enabled / unverified | Not included in `manifest.json` host permissions because its live authenticated DOM could not be verified. Extension fails safely on unknown clients. |
+| Client | URL | Status |
+| --- | --- | --- |
+| Telegram Web A | `https://web.telegram.org/a/` | Supported |
+| Telegram Web K | `https://web.telegram.org/k/` | Supported |
+| Telegram Web Z | `https://webz.telegram.org/` | Not supported |
 
-### Cross-Client ID Normalization
-
-Telegram Web K channel/supergroup `data-mid` values may carry a `2^32` offset relative to Web A IDs depending on build. Because we do not guess unverified ID offset math, persistent keys are strictly namespaced by client version as strings:
-
-```text
-<clientVersion>:<chatPeerId>:<messageId>
-```
+Unknown or unverified client variants fail safely and leave messages visible.
 
 ---
 
-## Core Safety Rules
+## Privacy & Permissions
 
-1. **Never hide historical outgoing messages automatically:** In default **Outgoing Messages Only** mode, a baseline of existing messages is recorded on chat load and chat switch. Messages appearing later via scrolling or pagination without a matching send intent or observed sending transition are treated as historical and left visible.
-2. **Wait for stable server IDs:** Temporary/local message IDs (e.g. `local-*`, decimal floats, negative IDs) and uploading/sending messages are tracked in memory only and never persisted until confirmed sent with a stable numeric ID. Failed sends cancel pending hide tracking.
-3. **Preserve layout geometry:** Concealment uses `visibility: hidden !important`, `pointer-events: none !important`, and `user-select: none !important` rather than removing DOM nodes, avoiding virtualized scroll jumps.
-4. **No DOM pollution for countdowns:** Optional countdown badges use a CSS `::after` pseudo-element driven by `data-tlmh-countdown`.
-5. **Local storage cap (10,000 records):** Uses `chrome.storage.local` exclusively with a 10,000-record FIFO ring buffer cap. Chromium limits `chrome.storage.local` to roughly 10 MB by default unless the broad `unlimitedStorage` permission is requested; at ~220–300 bytes per metadata-only record, 10,000 records keeps storage around ~2.5–3 MB so startup stays fast and reliable without requesting extra permissions.
-6. **Chat list preview hiding:** When enabled, **Hide chat list previews** blanks the last-message text snippet shown beneath each eligible chat's name in the left sidebar (respecting your Include/Exclude filters and Peek Mode).
+The extension uses only three Manifest V3 permissions:
 
-### What's New in v1.3.0
+- **`storage`** — Saves settings, chat filter lists, and metadata-only hidden message records in `chrome.storage.local` (never synced, never leaves your device).
+- **`activeTab`** — Communicates with the open Telegram Web tab when you use popup buttons or keyboard shortcuts.
+- **`https://web.telegram.org/*`** — Runs the local content script and stylesheet strictly on Telegram Web.
 
-- **Live settings updates:** Changing scope, timer mode, delay, filter lists, viewing-only mode, or the master switch now immediately cancels, reschedules, or re-anchors active pending timers.
-- **Subtle countdown badge:** Reduced badge size, contrast, and opacity so timers stay readable without distracting from messages.
-- **Cleaner settings copy:** Removed bracketed explanations across the popup and settings page and added a short description under **Pause automation**.
-
-### What's New in v1.2.0
-
-- **Fixed incoming message countdown badge alignment:** Partner (incoming) message timers now appear at the **top-left corner of the partner's bubble** instead of the far right edge of the message row. Outgoing timers stay at the top-right corner of your bubble.
-- **Restored "New only" vs "All (old & new)" timing option:** Separated **Who to hide** (`All Messages`, `Partner's Only`, `My Messages Only`) from **Apply timer to** (`New only` vs `All (old & new)`). Selecting **All (old & new)** now properly schedules your countdown timer on already-visible old messages and newly scrolled history too (not just newly sent messages).
-- **Fixed & clarified "Hide chat list previews":** No longer depends on missing `data-last-message-id` attributes in live Telegram Web A, so checking it immediately blanks last-message text snippets under eligible chat names in the left sidebar.
-
-### What's New in v1.1.0
-
-- **Timer presets start at 1 minute** (`1m`, `5m`, `15m`, `30m`, `1h`; default `1m`). You can still type a smaller custom value manually if needed.
-- **Count down only while viewing the chat** (enabled by default): timers pause when you switch to another chat, switch browser tabs, or minimize the window, and resume from the remaining time when you return.
-- **3-way timer scope**: choose **All Messages** (default — hides both sides after the timer), **Partner's Messages Only**, or **My Messages Only**.
+No analytics, telemetry, external requests, or `unlimitedStorage` permissions are used. Message concealment uses `visibility: hidden !important` so Telegram's virtualized scroll layout stays stable.
 
 ---
 
-## Permissions Explained
-
-- **`storage`**: Persist extension settings, filter lists, pause timestamp, and metadata-only hidden/pending records in `chrome.storage.local`.
-- **`activeTab`**: Communicate with the active Telegram Web tab when invoking popup actions or keyboard commands.
-- **Host permission `https://web.telegram.org/*`**: Inject the local content script and stylesheet strictly on Telegram Web (never `telegram.org/*` or all websites).
-
-No `unlimitedStorage`, `webRequest`, analytics, telemetry, or external network permissions are requested.
-
----
-
-## Running Automated Tests
+## Running Tests
 
 Requires Node.js 20+:
 
 ```bash
-cd telegram-local-message-hider
 npm test
 npm run validate-manifest
 ```
 
-### Verification Distinction (Honest Reporting)
+The automated test suite checks duration parsing, live timer reconciliation, viewing-only countdown freezing/resuming, per-chat filtering, storage sanitization and FIFO capping, opacity clamping, export/import validation, and Web A/Web K DOM adapter behavior.
 
-1. **Executed automated unit tests (`node --test tests/*.test.js`):**
-   - Duration parser, validation, zero-delay, milliseconds/seconds/minutes/hours, `Date.now()` deadline catch-up, pause window behavior (`tests/timer.test.js`).
-   - Filtering modes (include all, blacklist, whitelist), unknown peer ID fail-safe, duplicate prevention, rename label, quick-add actions (`tests/filtering.test.js`).
-   - Composite string keys (large IDs preserved without numeric conversion), metadata-only sanitization, 10,000-record FIFO cap, clear history, export/import validation with malformed JSON rejection (`tests/storage.test.js`).
-   - Web A and Web K DOM adapter parsing, outgoing/incoming classification, album grouping, sidebar preview ID verification, client detection including Web Z fail-safe (`tests/dom-adapters.test.js`).
-   - Engine behavior against representative synthetic Web A and Web K HTML fixtures (`tests/engine-behavior.test.js`).
-2. **Browser-based DOM simulation:** Tested interactively in headless Chromium inside the companion workbench simulator.
-3. **Requires a real authenticated Telegram Web session (NOT executed here):**
-   - Live sending of text, photos, photo albums, videos, documents, captions, replies, and forwards on `web.telegram.org/a/` and `web.telegram.org/k/`.
-   - Live virtualized infinite scroll behavior across thousands of real messages.
-   - Live background tab throttling/resume and real browser close/reopen persistence.
-   - Live Telegram Web Z DOM inspection.
+Live authenticated Telegram Web flows (sending media albums, infinite scroll pagination, and cross-session reloads) should also be verified manually in your browser.
 
-### Manual Acceptance Testing Checklist (Authenticated Session)
+---
 
-- [ ] Open an existing chat on Web A (`/a/`) and verify historical outgoing messages stay visible.
-- [ ] Scroll up to load hundreds of older messages and confirm none receive countdowns.
-- [ ] Send a text message via Enter and via the Send button; verify countdown badge appears and message hides at deadline.
-- [ ] Send 3 messages rapidly; verify each receives its own countdown and conceals cleanly.
-- [ ] Send an image, photo album, video, and document with caption; verify nothing hides while uploading and full album conceals after send.
-- [ ] Send a reply and forward a message; verify embedded reply previews conceal only with their own parent message.
-- [ ] Receive an incoming message in Outgoing Only mode; verify it stays visible.
-- [ ] Switch chats and return, then reload the tab; verify previously hidden messages remain hidden.
-- [ ] Test **All Messages (Full Local Chat Wipe)** in a test chat and confirm service/date separators stay intact.
-- [ ] Toggle **Peek Mode (`Alt+Shift+H`)** while scrolling newly loaded hidden messages.
-- [ ] Trigger **Manual Hide Outgoing (`Alt+Shift+X`)** while auto-hiding is paused or disabled.
-- [ ] Verify the **Exclude List**, **Include List**, and **Quick-Add** actions across private chats, groups, supergroups, channels, bots, and Saved Messages.
-- [ ] Disable the master switch, verify pending timers cancel and re-enabling does not hide historical messages.
-- [ ] Pause for 1 minute, send a message (remains visible and unqueued), verify previously scheduled overdue messages hide when pause ends.
-- [ ] Export settings JSON, corrupt a copy to test rejection, import valid JSON in merge and replace modes.
-- [ ] Run **Clear Hidden History (Restore All Messages)** and confirm all open Telegram tabs restore immediately.
-- [ ] Repeat key checks on Telegram Web K (`/k/`).
+## About
+
+- **Creator:** kuronek0zero Timofei Popov
+- **Version:** 1.0.0
+- **Repository:** [https://github.com/kuronekozero/Telegram-Message-Hider](https://github.com/kuronekozero/Telegram-Message-Hider)

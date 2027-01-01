@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Shared Constants & Defaults
+ * Telegram Message Hider — Shared Constants & Defaults
  * Strictly local, zero dependencies.
  */
 (function (root, factory) {
@@ -19,14 +19,15 @@
     SETTINGS: 'tlmh_settings',
     RECORDS: 'tlmh_records',
     RECORD_ORDER: 'tlmh_record_order',
-    PAUSE_UNTIL: 'tlmh_pause_until',
   });
 
   const MAX_RECORDS = 10000;
   const DEFAULT_DELAY_MS = 60 * 1000; // 1 minute
   const MIN_DELAY_MS = 0;
   const MAX_DELAY_MS = 24 * 60 * 60 * 1000; // 24 hours
-  const MAX_PAUSE_MS = 24 * 60 * 60 * 1000; // 24 hours
+  const MIN_COUNTDOWN_OPACITY = 0.05;
+  const MAX_COUNTDOWN_OPACITY = 1;
+  const DEFAULT_COUNTDOWN_OPACITY = 0.65;
 
   const SEND_INTENT_TTL_MS = 60 * 1000; // 60s for text send correlation
   const MEDIA_INTENT_TTL_MS = 5 * 60 * 1000; // 5m for attachment upload correlation
@@ -68,6 +69,7 @@
     scope: HIDING_SCOPES.ALL_MESSAGES,
     messageMode: MESSAGE_MODES.NEW_ONLY,
     showCountdown: true,
+    countdownOpacity: DEFAULT_COUNTDOWN_OPACITY,
     hideSidebarPreview: false,
     onlyCountWhenViewingChat: true,
   });
@@ -96,7 +98,6 @@
     RESTORE_CHAT: 'tlmh:restore-chat',
     CLEAR_HISTORY: 'tlmh:clear-history',
     SETTINGS_UPDATED: 'tlmh:settings-updated',
-    PAUSE_UPDATED: 'tlmh:pause-updated',
     GET_ACTIVE_CHAT: 'tlmh:get-active-chat',
   });
 
@@ -108,8 +109,6 @@
     { label: '1h', value: 1, unit: 'h', ms: 3600000 },
   ]);
 
-  const PAUSE_PRESETS_MIN = Object.freeze([1, 5, 15, 60]);
-
   return {
     SCHEMA_VERSION,
     EXPORT_FORMAT,
@@ -118,7 +117,9 @@
     DEFAULT_DELAY_MS,
     MIN_DELAY_MS,
     MAX_DELAY_MS,
-    MAX_PAUSE_MS,
+    MIN_COUNTDOWN_OPACITY,
+    MAX_COUNTDOWN_OPACITY,
+    DEFAULT_COUNTDOWN_OPACITY,
     SEND_INTENT_TTL_MS,
     MEDIA_INTENT_TTL_MS,
     FILTER_MODES,
@@ -131,6 +132,5 @@
     DATA_ATTRS,
     MESSAGE_TYPES,
     DELAY_PRESETS,
-    PAUSE_PRESETS_MIN,
   };
 });

@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Background Service Worker (Manifest V3)
+ * Telegram Message Hider — Background Service Worker (Manifest V3)
  *
  * Coordinates keyboard commands (chrome.commands), popup requests, and cross-tab
  * state broadcasts. Does NOT hold countdown timers because MV3 service workers

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Telegram Local Message Hider</title>
+    <title>Telegram Message Hider</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -11,7 +11,7 @@
       <header class="popup-header">
         <div class="brand">
           <img src="icons/icon32.png" alt="" class="brand-icon" width="22" height="22" />
-          <span class="brand-title">Local Message Hider</span>
+          <span class="brand-title">Telegram Message Hider</span>
         </div>
         <label class="switch" title="Enable or disable automatic hiding">
           <input id="master-toggle" type="checkbox" aria-label="Enable automatic message hiding" />
@@ -90,20 +90,6 @@
         </select>
       </section>
 
-      <section class="section">
-        <div class="section-row">
-          <span class="label">Pause automation</span>
-          <span id="pause-status" class="meta-text tabular">Active</span>
-        </div>
-        <div class="pause-row">
-          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="1">1m</button>
-          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="5">5m</button>
-          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="15">15m</button>
-          <button type="button" class="btn btn-ghost btn-xs" data-pause-min="60">60m</button>
-          <button id="resume-btn" type="button" class="btn btn-secondary btn-xs hidden">Resume</button>
-        </div>
-        <p class="hint">Temporarily stops auto-hiding; new messages stay visible.</p>
-      </section>
 
       <section class="section actions-grid">
         <button id="peek-btn" type="button" class="btn btn-secondary btn-sm">
@@ -123,6 +109,13 @@
           <span>Show countdown badge</span>
           <input id="countdown-toggle" type="checkbox" />
         </label>
+        <div class="slider-row">
+          <div class="section-row">
+            <label class="slider-label" for="countdown-opacity">Timer opacity</label>
+            <span id="countdown-opacity-value" class="meta-text tabular">65%</span>
+          </div>
+          <input id="countdown-opacity" class="range-input" type="range" min="5" max="100" step="5" value="65" />
+        </div>
         <label class="toggle-row">
           <span class="toggle-text">
             <span>Hide chat list previews</span>
