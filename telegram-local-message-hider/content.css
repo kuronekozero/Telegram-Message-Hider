@@ -1,12 +1,36 @@
 /* Telegram Message Hider — Injected Stylesheet
- * Preserves virtualized message-list geometry by default using visibility: hidden.
- * Uses CSS pseudo-elements for countdown badges so no child nodes enter React/Solid trees.
+ * Collapses hidden message blocks and empty date/sender groups so no blank bubbles
+ * or scrollable empty space remain. Uses CSS pseudo-elements for countdown badges
+ * so no child nodes enter React/Solid trees.
  */
 
-.tlmh-hidden {
+.tlmh-hidden,
+.Message.tlmh-hidden,
+.MessageList .Message.tlmh-hidden,
+.bubble.tlmh-hidden,
+.bubbles .bubble.tlmh-hidden {
+  display: none !important;
   visibility: hidden !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
+}
+
+/* Collapse empty Web A and Web K date/sender groups when every message inside is hidden */
+.message-date-group:has(.tlmh-hidden):not(:has(.Message:not(.tlmh-hidden))),
+.sender-group-container:has(.tlmh-hidden):not(:has(.Message:not(.tlmh-hidden))),
+.message-list-item:has(.tlmh-hidden):not(:has(.Message:not(.tlmh-hidden))),
+.bubbles-date-group:has(.tlmh-hidden):not(:has(.bubble[data-mid]:not(.is-date):not(.tlmh-hidden))),
+.bubbles-group:has(.tlmh-hidden):not(:has(.bubble[data-mid]:not(.is-date):not(.tlmh-hidden))) {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .tlmh-peek {

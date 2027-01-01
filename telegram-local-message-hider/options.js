@@ -27,12 +27,14 @@
     excludePeerInput: document.getElementById('exclude-peer-input'),
     excludeLabelInput: document.getElementById('exclude-label-input'),
     excludeAddBtn: document.getElementById('exclude-add-btn'),
+    excludeModeHint: document.getElementById('exclude-mode-hint'),
     excludeError: document.getElementById('exclude-error'),
     excludeList: document.getElementById('exclude-list'),
     includeCount: document.getElementById('include-count'),
     includePeerInput: document.getElementById('include-peer-input'),
     includeLabelInput: document.getElementById('include-label-input'),
     includeAddBtn: document.getElementById('include-add-btn'),
+    includeModeHint: document.getElementById('include-mode-hint'),
     includeError: document.getElementById('include-error'),
     includeList: document.getElementById('include-list'),
     historySummary: document.getElementById('history-summary'),
@@ -47,6 +49,7 @@
 
   let settings = Storage.normalizeSettings(Constants.DEFAULT_SETTINGS);
   let records = {};
+  let recordOrder = [];
   let toastTimer = null;
 
   function notify(text) {
@@ -219,6 +222,20 @@
     els.excludeCount.textContent = `${settings.excludeList.length} chat${settings.excludeList.length === 1 ? '' : 's'}`;
     els.includeCount.textContent = `${settings.includeList.length} chat${settings.includeList.length === 1 ? '' : 's'}`;
 
+    const showExcludeHint =
+      settings.excludeList.length > 0 && settings.filterMode !== Constants.FILTER_MODES.EXCLUDE_LIST;
+    els.excludeModeHint.classList.toggle('hidden', !showExcludeHint);
+    els.excludeModeHint.textContent = showExcludeHint
+      ? 'Inactive right now. Set Filtering mode to All Chats Except Excluded for this list to apply.'
+      : '';
+
+    const showIncludeHint =
+      settings.includeList.length > 0 && settings.filterMode !== Constants.FILTER_MODES.INCLUDE_LIST;
+    els.includeModeHint.classList.toggle('hidden', !showIncludeHint);
+    els.includeModeHint.textContent = showIncludeHint
+      ? 'Inactive right now. Set Filtering mode to Only Included Chats for this list to apply.'
+      : '';
+
     renderChatList(els.excludeList, settings.excludeList, 'excludeList');
     renderChatList(els.includeList, settings.includeList, 'includeList');
     renderHistory();
@@ -266,8 +283,16 @@
       els.excludeError.classList.add('hidden');
       els.excludePeerInput.value = '';
       els.excludeLabelInput.value = '';
-      await savePatch({ excludeList: res.list });
-      notify(`Added ${res.entry.label} to Exclude list.`);
+      const switchedMode = settings.filterMode === Constants.FILTER_MODES.INCLUDE_ALL;
+      const patch = switchedMode
+        ? { excludeList: res.list, filterMode: Constants.FILTER_MODES.EXCLUDE_LIST }
+        : { excludeList: res.list };
+      await savePatch(patch);
+      notify(
+        switchedMode
+          ? `Added ${res.entry.label} and switched filtering mode to All Chats Except Excluded.`
+          : `Added ${res.entry.label} to Exclude list.`
+      );
     });
 
     els.includeAddBtn.addEventListener('click', async () => {
@@ -283,8 +308,16 @@
       els.includeError.classList.add('hidden');
       els.includePeerInput.value = '';
       els.includeLabelInput.value = '';
-      await savePatch({ includeList: res.list });
-      notify(`Added ${res.entry.label} to Include list.`);
+      const switchedMode = settings.filterMode === Constants.FILTER_MODES.INCLUDE_ALL;
+      const patch = switchedMode
+        ? { includeList: res.list, filterMode: Constants.FILTER_MODES.INCLUDE_LIST }
+        : { includeList: res.list };
+      await savePatch(patch);
+      notify(
+        switchedMode
+          ? `Added ${res.entry.label} and switched filtering mode to Only Included Chats.`
+          : `Added ${res.entry.label} to Include list.`
+      );
     });
 
     els.clearHistoryBtn.addEventListener('click', async () => {
@@ -294,20 +327,22 @@
       if (!confirmed) return;
       await chrome.runtime.sendMessage({ type: Constants.MESSAGE_TYPES.CLEAR_HISTORY });
       records = {};
+      recordOrder = [];
       renderHistory();
       notify('Cleared hidden history and restored messages across open tabs.');
     });
 
     els.exportBtn.addEventListener('click', () => {
-      const payload = Storage.buildSettingsExport(settings);
+      const payload = Storage.buildSettingsExport(settings, records, recordOrder);
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `telegram-local-message-hider-settings-v${Constants.SCHEMA_VERSION}.json`;
+      a.download = `telegram-message-hider-backup-v${Constants.SCHEMA_VERSION}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      els.ioFeedback.textContent = 'Exported settings JSON.';
+      const count = Object.keys(payload.records || {}).length;
+      els.ioFeedback.textContent = `Exported settings and ${count.toLocaleString()} history records.`;
       els.ioFeedback.className = 'hint';
     });
 
@@ -325,8 +360,24 @@
         const mode = els.importMode.value === 'replace' ? 'replace' : 'merge';
         const applied = Storage.applyImportedSettings(settings, check.settings, mode);
         settings = await storageClient.saveSettings(applied);
+
+        let historyNote = '';
+        if (check.hasHistory) {
+          const nextHistory = Storage.applyImportedHistory(
+            records,
+            recordOrder,
+            check.records,
+            check.recordOrder,
+            mode
+          );
+          const saved = await storageClient.saveRecords(nextHistory.records, nextHistory.order);
+          records = saved.records;
+          recordOrder = saved.order;
+          historyNote = ` and ${Object.keys(records).length.toLocaleString()} history records`;
+        }
+
         renderAll();
-        els.ioFeedback.textContent = `Imported settings using ${mode} mode.`;
+        els.ioFeedback.textContent = `Imported settings${historyNote} using ${mode} mode.`;
         els.ioFeedback.className = 'hint';
       } catch (_) {
         els.ioFeedback.textContent = 'Failed to read the selected file.';
@@ -341,6 +392,7 @@
     const loaded = await storageClient.loadAll();
     settings = loaded.settings;
     records = loaded.records;
+    recordOrder = loaded.order;
     renderAll();
     bindEvents();
 
@@ -351,6 +403,11 @@
       }
       if (changes[Constants.STORAGE_KEYS.RECORDS]) {
         records = changes[Constants.STORAGE_KEYS.RECORDS].newValue || {};
+      }
+      if (changes[Constants.STORAGE_KEYS.RECORD_ORDER]) {
+        recordOrder = Array.isArray(changes[Constants.STORAGE_KEYS.RECORD_ORDER].newValue)
+          ? changes[Constants.STORAGE_KEYS.RECORD_ORDER].newValue
+          : [];
       }
       renderAll();
     });

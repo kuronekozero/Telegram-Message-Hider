@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Telegram Message Hider",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Locally hides Telegram Web messages after a customizable countdown with adjustable timer opacity, live settings updates, view-aware timers, and chat list preview hiding.",
   "permissions": [
     "storage",

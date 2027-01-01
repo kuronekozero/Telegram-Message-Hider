@@ -291,16 +291,22 @@
   }
 
   /**
-   * Creates a versioned JSON export object containing settings ONLY (no message history).
+   * Creates a versioned JSON backup object containing settings and optional metadata-only history.
    */
-  function buildSettingsExport(settings) {
+  function buildSettingsExport(settings, records, order) {
     const normalized = normalizeSettings(settings);
-    return {
+    const payload = {
       format: Constants.EXPORT_FORMAT,
       schemaVersion: Constants.SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: normalized,
     };
+    if (records && typeof records === 'object' && !Array.isArray(records)) {
+      const capped = enforceRecordCap(records, order, Constants.MAX_RECORDS);
+      payload.records = capped.records;
+      payload.recordOrder = capped.order;
+    }
+    return payload;
   }
 
   /**
@@ -373,7 +379,53 @@
       return { ok: false, error: 'Invalid includeList/excludeList: expected arrays.' };
     }
 
-    return { ok: true, settings: normalizeSettings(s) };
+    let hasHistory = false;
+    let records = null;
+    let recordOrder = null;
+    if (parsed.records !== undefined) {
+      if (!parsed.records || typeof parsed.records !== 'object' || Array.isArray(parsed.records)) {
+        return { ok: false, error: 'Invalid "records" section: expected an object.' };
+      }
+      if (parsed.recordOrder !== undefined && !Array.isArray(parsed.recordOrder)) {
+        return { ok: false, error: 'Invalid "recordOrder" section: expected an array.' };
+      }
+      const capped = enforceRecordCap(parsed.records, parsed.recordOrder, Constants.MAX_RECORDS);
+      hasHistory = true;
+      records = capped.records;
+      recordOrder = capped.order;
+    }
+
+    return { ok: true, settings: normalizeSettings(s), hasHistory, records, recordOrder };
+  }
+
+  /**
+   * Applies validated imported history using either 'merge' or 'replace'.
+   * In merge mode, hidden state takes precedence over pending for the same key.
+   */
+  function applyImportedHistory(currentRecords, currentOrder, importedRecords, importedOrder, mode) {
+    if (mode !== 'merge') {
+      return enforceRecordCap(importedRecords, importedOrder, Constants.MAX_RECORDS);
+    }
+    const merged = { ...(currentRecords || {}) };
+    const incoming = importedRecords && typeof importedRecords === 'object' ? importedRecords : {};
+    for (const key of Object.keys(incoming)) {
+      const clean = sanitizeRecord(incoming[key]);
+      if (!clean) continue;
+      const existing = merged[clean.key];
+      if (!existing) {
+        merged[clean.key] = clean;
+      } else if (
+        existing.state === Constants.RECORD_STATES.PENDING &&
+        clean.state === Constants.RECORD_STATES.HIDDEN
+      ) {
+        merged[clean.key] = clean;
+      }
+    }
+    const combinedOrder = [
+      ...(Array.isArray(currentOrder) ? currentOrder : []),
+      ...(Array.isArray(importedOrder) ? importedOrder : []),
+    ];
+    return enforceRecordCap(merged, combinedOrder, Constants.MAX_RECORDS);
   }
 
   /**
@@ -511,6 +563,7 @@
     buildSettingsExport,
     validateSettingsImport,
     applyImportedSettings,
+    applyImportedHistory,
     createStorageClient,
   };
 });

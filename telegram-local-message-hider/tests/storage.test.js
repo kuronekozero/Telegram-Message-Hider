@@ -187,3 +187,95 @@ test('createStorageClient persists and clears using async chrome.storage.local m
   const afterClear = await client.loadAll();
   assert.equal(Object.keys(afterClear.records).length, 0);
 });
+
+test('export/import includes sanitized history and merges or replaces cleanly', () => {
+  const settings = Storage.normalizeSettings(Constants.DEFAULT_SETTINGS);
+  const records = {
+    'web-a:111:1': {
+      key: 'web-a:111:1',
+      chatPeerId: '111',
+      messageId: '1',
+      chatTitle: 'Leon',
+      clientVersion: 'web-a',
+      direction: 'out',
+      state: 'hidden',
+      createdAt: 100,
+      hideAt: 200,
+      hiddenAt: 200,
+      text: 'MUST BE STRIPPED',
+    },
+    'web-a:111:2': {
+      key: 'web-a:111:2',
+      chatPeerId: '111',
+      messageId: '2',
+      chatTitle: 'Leon',
+      clientVersion: 'web-a',
+      direction: 'in',
+      state: 'pending',
+      createdAt: 150,
+      hideAt: 500,
+      hiddenAt: null,
+      remainingMs: 350,
+    },
+  };
+  const order = ['web-a:111:1', 'web-a:111:2'];
+
+  const backup = Storage.buildSettingsExport(settings, records, order);
+  assert.equal(Object.keys(backup.records).length, 2);
+  assert.equal('text' in backup.records['web-a:111:1'], false);
+  assert.deepEqual(backup.recordOrder, order);
+
+  const parsed = Storage.validateSettingsImport(JSON.stringify(backup));
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.hasHistory, true);
+  assert.equal(Object.keys(parsed.records).length, 2);
+
+  // Merge: hidden imported record upgrades pending existing record, existing unique record kept
+  const currentRecords = {
+    'web-a:111:1': {
+      ...records['web-a:111:1'],
+      state: 'pending',
+      hiddenAt: null,
+      remainingMs: 50,
+    },
+    'web-a:222:9': {
+      key: 'web-a:222:9',
+      chatPeerId: '222',
+      messageId: '9',
+      chatTitle: 'Other',
+      clientVersion: 'web-a',
+      direction: 'out',
+      state: 'hidden',
+      createdAt: 300,
+      hideAt: 400,
+      hiddenAt: 400,
+    },
+  };
+  const merged = Storage.applyImportedHistory(
+    currentRecords,
+    ['web-a:111:1', 'web-a:222:9'],
+    parsed.records,
+    parsed.recordOrder,
+    'merge'
+  );
+  assert.equal(Object.keys(merged.records).length, 3);
+  assert.equal(merged.records['web-a:111:1'].state, 'hidden');
+
+  // Replace: drops existing unique record and keeps only imported
+  const replaced = Storage.applyImportedHistory(
+    currentRecords,
+    ['web-a:111:1', 'web-a:222:9'],
+    parsed.records,
+    parsed.recordOrder,
+    'replace'
+  );
+  assert.equal(Object.keys(replaced.records).length, 2);
+  assert.equal('web-a:222:9' in replaced.records, false);
+
+  // Invalid records type rejected
+  assert.equal(
+    Storage.validateSettingsImport(JSON.stringify({ ...backup, records: ['bad'] })).ok,
+    false
+  );
+});
+

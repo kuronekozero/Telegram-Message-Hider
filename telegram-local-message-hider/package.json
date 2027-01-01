@@ -1,6 +1,6 @@
 {
   "name": "telegram-message-hider",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Manifest V3 Chromium extension that locally hides Telegram Web messages after a configurable countdown.",
   "scripts": {

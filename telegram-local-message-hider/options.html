@@ -116,10 +116,11 @@
           <span id="exclude-count" class="meta tabular">0 chats</span>
         </div>
         <div class="add-row">
-          <input id="exclude-peer-input" class="input mono" type="text" placeholder="Peer ID, e.g. 6224791085" />
+          <input id="exclude-peer-input" class="input mono" type="text" placeholder="Peer ID or Telegram URL" />
           <input id="exclude-label-input" class="input" type="text" placeholder="Display label" />
           <button id="exclude-add-btn" class="btn btn-secondary" type="button">Add to Exclude</button>
         </div>
+        <p id="exclude-mode-hint" class="hint hidden"></p>
         <p id="exclude-error" class="error hidden" role="alert"></p>
         <div id="exclude-list" class="chat-list"></div>
       </section>
@@ -130,10 +131,11 @@
           <span id="include-count" class="meta tabular">0 chats</span>
         </div>
         <div class="add-row">
-          <input id="include-peer-input" class="input mono" type="text" placeholder="Peer ID, e.g. 6224791085" />
+          <input id="include-peer-input" class="input mono" type="text" placeholder="Peer ID or Telegram URL" />
           <input id="include-label-input" class="input" type="text" placeholder="Display label" />
           <button id="include-add-btn" class="btn btn-secondary" type="button">Add to Include</button>
         </div>
+        <p id="include-mode-hint" class="hint hidden"></p>
         <p id="include-error" class="error hidden" role="alert"></p>
         <div id="include-list" class="chat-list"></div>
       </section>
@@ -159,16 +161,16 @@
       </section>
 
       <section class="panel">
-        <h2>Export &amp; Import Settings</h2>
-        <p class="hint">Exports settings, countdown, filter mode, include/exclude lists, and display preferences only. Hidden message history is excluded by default.</p>
+        <h2>Export &amp; Import Backup</h2>
+        <p class="hint">Exports and imports your settings, chat lists, display preferences, and hidden message history.</p>
         <div class="io-row">
-          <button id="export-btn" class="btn btn-primary" type="button">Export settings JSON</button>
+          <button id="export-btn" class="btn btn-primary" type="button">Export backup JSON</button>
           <select id="import-mode" class="select" aria-label="Import merge mode">
-            <option value="merge">Merge lists with existing</option>
-            <option value="replace">Replace existing settings</option>
+            <option value="merge">Merge with existing</option>
+            <option value="replace">Replace existing</option>
           </select>
           <label class="btn btn-secondary file-label">
-            Import settings JSON
+            Import backup JSON
             <input id="import-file" type="file" accept=".json,application/json" hidden />
           </label>
         </div>
@@ -192,7 +194,7 @@
           </div>
           <div class="about-row">
             <span class="about-label">Version</span>
-            <span class="about-value tabular">1.0.0</span>
+            <span class="about-value tabular">1.0.1</span>
           </div>
           <div class="about-row">
             <span class="about-label">GitHub</span>

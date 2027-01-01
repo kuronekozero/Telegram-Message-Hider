@@ -88,3 +88,15 @@ test('getQuickAddAction respects filter mode and unidentifiable chats', () => {
   );
   assert.equal(alreadyExcluded.action, 'remove-exclude');
 });
+
+test('normalizePeerId extracts IDs from Telegram Web URLs, hash fragments, and topic suffixes', () => {
+  assert.equal(Filtering.normalizePeerId('6224791085'), '6224791085');
+  assert.equal(Filtering.normalizePeerId('#6224791085'), '6224791085');
+  assert.equal(Filtering.normalizePeerId('#-1001829405122'), '-1001829405122');
+  assert.equal(Filtering.normalizePeerId('https://web.telegram.org/a/#-1001829405122_42'), '-1001829405122');
+  assert.equal(Filtering.normalizePeerId('https://web.telegram.org/k/#6224791085?foo=bar'), '6224791085');
+  assert.equal(Filtering.normalizePeerId('https://web.telegram.org/a/#saved'), 'saved');
+  assert.equal(Filtering.normalizePeerId('https://web.telegram.org/a/#@username'), null);
+  assert.equal(Filtering.normalizePeerId('https://web.telegram.org/a/'), null);
+});
+

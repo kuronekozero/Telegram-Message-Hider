@@ -1,5 +1,5 @@
 /**
- * Telegram Local Message Hider — Chat Filtering Engine
+ * Telegram Message Hider — Chat Filtering Engine
  * Strictly matches chats by stable string peer IDs, never by visible chat titles.
  */
 (function (root, factory) {
@@ -18,9 +18,19 @@
 
   function normalizePeerId(peerId) {
     if (peerId === null || peerId === undefined) return null;
-    const str = String(peerId).trim();
+    let str = String(peerId).trim();
     if (!str) return null;
-    // Allow numeric peer IDs (including negative -100... supergroups/channels)
+    // Accept full Telegram Web URLs such as https://web.telegram.org/a/#-1001829405122_42
+    const hashIdx = str.indexOf('#');
+    if (hashIdx !== -1) {
+      str = str.slice(hashIdx + 1).trim();
+    } else if (/^https?:\/\//i.test(str) || /web\.telegram\.org/i.test(str)) {
+      return null;
+    }
+    // Strip query params and forum topic suffixes like _42
+    str = str.split('?')[0].split('_')[0].trim();
+    if (!str) return null;
+    // Allow numeric peer IDs including negative -100... supergroups/channels
     // or explicit 'saved' token. Never accept usernames or titles as peer IDs.
     if (/^-?\d+$/.test(str) || str === 'saved') {
       return str;

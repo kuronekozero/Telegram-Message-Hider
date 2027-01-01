@@ -8,7 +8,7 @@ export default function App() {
           <h1 className="text-xl font-semibold tracking-tight">
             Telegram Message Hider
           </h1>
-          <p className="text-sm text-[#9ca3af]">v1.0.0</p>
+          <p className="text-sm text-[#9ca3af]">v1.0.1</p>
         </div>
         <a
           href="/telegram-message-hider.zip"

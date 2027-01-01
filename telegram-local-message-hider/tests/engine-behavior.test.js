@@ -155,3 +155,12 @@ test('getAllSidebarPreviewElements finds Web A sidebar previews even without dat
   assert.equal(found[0].previewEl, preview);
   assert.equal(found[0].lastMessageId, null);
 });
+
+test('content.css collapses hidden messages and empty date/sender groups with display: none !important', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'content.css'), 'utf8');
+  assert.match(css, /\.MessageList\s+\.Message\.tlmh-hidden[\s\S]*display:\s*none\s*!important;/);
+  assert.match(css, /\.bubbles\s+\.bubble\.tlmh-hidden[\s\S]*display:\s*none\s*!important;/);
+  assert.match(css, /\.message-date-group:has\(\.tlmh-hidden\):not\(:has\(\.Message:not\(\.tlmh-hidden\)\)\)/);
+  assert.match(css, /\.bubbles-date-group:has\(\.tlmh-hidden\):not\(:has\(\.bubble\[data-mid\]:not\(\.is-date\):not\(\.tlmh-hidden\)\)\)/);
+});
+
